@@ -1,4 +1,10 @@
+## Database
+
+- SQLite uses Drizzle ORM with the libSQL client. The schema is in `src/db/schema.ts`, the connection is in `src/db/index.ts`, and Drizzle Kit is configured in `drizzle.config.ts`.
+- Set `DB_FILE_NAME` as shown in `.env.example`. Database scripts are listed in `package.json`.
+
 <!-- hono-cli:start -->
+
 ## Hono CLI
 
 - Verify changes with Hono CLI instead of a browser or curl: `npx hono request <path>`, `npx hono batch -` for flows. Run `npx hono --help` first.
