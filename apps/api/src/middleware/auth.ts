@@ -12,8 +12,12 @@ const sessionPayload = z.object({
   exp: z.number().int().positive(),
 });
 
-const requireRole = (role: z.infer<typeof sessionPayload>["role"]) =>
-  defineMiddleware(async (c, next) => {
+export type SessionVariables = {
+  session: z.infer<typeof sessionPayload>;
+};
+
+const requireRole = (role?: z.infer<typeof sessionPayload>["role"]) =>
+  defineMiddleware<{ Variables: SessionVariables }>(async (c, next) => {
     const token = getCookie(c, "session");
     if (!token) {
       return c.json({ error: "Unauthorized" }, 401);
@@ -36,12 +40,14 @@ const requireRole = (role: z.infer<typeof sessionPayload>["role"]) =>
       return c.json({ error: "Unauthorized" }, 401);
     }
 
-    if (result.data.role !== role) {
+    if (role && result.data.role !== role) {
       return c.json({ error: "Forbidden" }, 403);
     }
 
+    c.set("session", result.data);
     await next();
   });
 
+export const authenticated = requireRole();
 export const adminOnly = requireRole("admin");
 export const customerOnly = requireRole("customer");
