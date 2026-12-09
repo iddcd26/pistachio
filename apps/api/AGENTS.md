@@ -13,6 +13,10 @@
 
 - Use `adminOnly` or `customerOnly` from `src/middleware/auth.ts` to protect routes by role. The middleware verifies the signed `session` cookie and validates its claims with Zod; invalid sessions return 401 and role mismatches return 403.
 
+## Tests
+
+- Do not add tests.
+
 <!-- hono-cli:start -->
 
 ## Hono CLI
