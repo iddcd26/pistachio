@@ -14,3 +14,10 @@ export const users = sqliteTable("users", {
     .default(sql`(unixepoch())`)
     .$onUpdate(() => new Date()),
 });
+
+export const products = sqliteTable("products", {
+  id: integer("id").primaryKey(),
+  title: text("title").notNull(),
+  price: integer("price").notNull(),
+  inStock: integer("in_stock", { mode: "boolean" }).notNull(),
+});

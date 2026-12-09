@@ -3,6 +3,12 @@
 - SQLite uses Drizzle ORM with the libSQL client. The schema is in `src/db/schema.ts`, the connection is in `src/db/index.ts`, and Drizzle Kit is configured in `drizzle.config.ts`.
 - Set `DB_FILE_NAME` as shown in `.env.example`. Database scripts are listed in `package.json`.
 
+## Routes
+
+- Group related routes in a separate Hono router under `src/routes/`, export it as default, and mount it with `app.route()` in `src/app.ts`.
+- Validate request parameters, query strings, and bodies with Zod and `zValidator` from `@hono/zod-validator`. Access validated values with `c.req.valid()` and return a JSON error with status 400 for invalid input.
+- Return JSON responses and use the existing `{ error: "..." }` format for errors. Return 404 for missing resources and rely on the centralized error handler in `src/app.ts` for unexpected errors.
+
 <!-- hono-cli:start -->
 
 ## Hono CLI
