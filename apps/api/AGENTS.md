@@ -9,6 +9,10 @@
 - Validate request parameters, query strings, and bodies with Zod and `zValidator` from `@hono/zod-validator`. Access validated values with `c.req.valid()` and return a JSON error with status 400 for invalid input.
 - Return JSON responses and use the existing `{ error: "..." }` format for errors. Return 404 for missing resources and rely on the centralized error handler in `src/app.ts` for unexpected errors.
 
+## Authentication
+
+- Use `adminOnly` or `customerOnly` from `src/middleware/auth.ts` to protect routes by role. The middleware verifies the signed `session` cookie and validates its claims with Zod; invalid sessions return 401 and role mismatches return 403.
+
 <!-- hono-cli:start -->
 
 ## Hono CLI
