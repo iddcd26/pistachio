@@ -3,7 +3,7 @@ import { count, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { randomUUID } from "node:crypto";
 import { mkdir, unlink, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import * as z from "zod";
 import { db } from "../db/index.js";
 import { wholesaleProducts } from "../db/schema.js";
@@ -40,6 +40,11 @@ const paginationQuery = z
     limit: positiveIntegerQuery.pipe(z.number().max(100)).default(20),
   })
   .refine(({ page, limit }) => Number.isSafeInteger((page - 1) * limit));
+const imageFile = z
+  .file()
+  .min(1)
+  .max(maxImageSize)
+  .mime(["image/png", "image/jpeg", "image/webp"]);
 const createBody = z.object({
   title: z.string().trim().min(1),
   description: z.string().trim().min(1),
@@ -47,14 +52,15 @@ const createBody = z.object({
   amount: integerField,
   image: z.preprocess(
     (value) => (value === "" ? undefined : value),
-    z
-      .file()
-      .min(1)
-      .max(maxImageSize)
-      .mime(["image/png", "image/jpeg", "image/webp"])
-      .optional(),
+    imageFile.optional(),
   ),
 });
+const updateBody = createBody
+  .partial()
+  .extend({
+    image: z.union([imageFile, z.literal(""), z.literal("null")]).optional(),
+  })
+  .refine((body) => Object.values(body).some((value) => value !== undefined));
 
 wholesaleProductsRouter.get(
   "/",
@@ -136,6 +142,99 @@ wholesaleProductsRouter.post(
       }
       throw error;
     }
+  },
+);
+
+wholesaleProductsRouter.patch(
+  "/:id",
+  adminOnly,
+  zValidator("param", productIdParams, (result, c) => {
+    if (!result.success) {
+      return c.json({ error: "Invalid product ID" }, 400);
+    }
+  }),
+  zValidator("form", updateBody, (result, c) => {
+    if (!result.success) {
+      return c.json({ error: "Invalid wholesale product input" }, 400);
+    }
+  }),
+  async (c) => {
+    const { id } = c.req.valid("param");
+    const { image, ...fields } = c.req.valid("form");
+    const [existing] = await db
+      .select()
+      .from(wholesaleProducts)
+      .where(eq(wholesaleProducts.id, id))
+      .limit(1);
+    if (!existing) {
+      return c.json({ error: "Not Found" }, 404);
+    }
+
+    let imagePath: string | null | undefined;
+    let filePath: string | undefined;
+    if (image === "" || image === "null") {
+      imagePath = null;
+    } else if (image) {
+      const filename = `${randomUUID()}.${imageExtensions[image.type]}`;
+      filePath = join(storageDirectory, filename);
+      await mkdir(storageDirectory, { recursive: true });
+      await writeFile(filePath, Buffer.from(await image.arrayBuffer()), {
+        flag: "wx",
+      });
+      imagePath = `/wholesale-products/${filename}`;
+    }
+
+    let product;
+    try {
+      [product] = await db
+        .update(wholesaleProducts)
+        .set({ ...fields, image: imagePath })
+        .where(eq(wholesaleProducts.id, id))
+        .returning();
+    } catch (error) {
+      if (filePath) {
+        await unlink(filePath);
+      }
+      throw error;
+    }
+
+    if (!product) {
+      if (filePath) {
+        await unlink(filePath);
+      }
+      return c.json({ error: "Not Found" }, 404);
+    }
+
+    if (image !== undefined && existing.image) {
+      await unlink(join(storageDirectory, basename(existing.image)));
+    }
+    return c.json(product);
+  },
+);
+
+wholesaleProductsRouter.delete(
+  "/:id",
+  adminOnly,
+  zValidator("param", productIdParams, (result, c) => {
+    if (!result.success) {
+      return c.json({ error: "Invalid product ID" }, 400);
+    }
+  }),
+  async (c) => {
+    const { id } = c.req.valid("param");
+    const [product] = await db
+      .delete(wholesaleProducts)
+      .where(eq(wholesaleProducts.id, id))
+      .returning();
+
+    if (!product) {
+      return c.json({ error: "Not Found" }, 404);
+    }
+
+    if (product.image) {
+      await unlink(join(storageDirectory, basename(product.image)));
+    }
+    return c.body(null, 204);
   },
 );
 
