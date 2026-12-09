@@ -37,4 +37,7 @@ export const wholesaleProducts = sqliteTable("wholesale_products", {
   price: integer("price").notNull(),
   amount: integer("amount").notNull(),
   image: text("image"),
+  createdAt: integer("created_at", { mode: "timestamp" })
+    .notNull()
+    .default(sql`(unixepoch())`),
 });

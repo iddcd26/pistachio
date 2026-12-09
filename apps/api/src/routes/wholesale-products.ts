@@ -1,4 +1,5 @@
 import { zValidator } from "@hono/zod-validator";
+import { count, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { randomUUID } from "node:crypto";
 import { mkdir, unlink, writeFile } from "node:fs/promises";
@@ -21,6 +22,24 @@ const integerField = z
   .regex(/^\d+$/)
   .transform(Number)
   .pipe(z.number().int().nonnegative());
+const productIdParams = z.object({
+  id: z
+    .string()
+    .regex(/^[1-9]\d*$/)
+    .transform(Number)
+    .pipe(z.number().int().positive()),
+});
+const positiveIntegerQuery = z
+  .string()
+  .regex(/^[1-9]\d*$/)
+  .transform(Number)
+  .pipe(z.number().int().positive());
+const paginationQuery = z
+  .object({
+    page: positiveIntegerQuery.default(1),
+    limit: positiveIntegerQuery.pipe(z.number().max(100)).default(20),
+  })
+  .refine(({ page, limit }) => Number.isSafeInteger((page - 1) * limit));
 const createBody = z.object({
   title: z.string().trim().min(1),
   description: z.string().trim().min(1),
@@ -36,6 +55,51 @@ const createBody = z.object({
       .optional(),
   ),
 });
+
+wholesaleProductsRouter.get(
+  "/",
+  zValidator("query", paginationQuery, (result, c) => {
+    if (!result.success) {
+      return c.json({ error: "Invalid pagination" }, 400);
+    }
+  }),
+  async (c) => {
+    const { page, limit } = c.req.valid("query");
+    const rows = await db
+      .select()
+      .from(wholesaleProducts)
+      .orderBy(desc(wholesaleProducts.createdAt), desc(wholesaleProducts.id))
+      .limit(limit)
+      .offset((page - 1) * limit);
+    const [{ total }] = await db
+      .select({ total: count() })
+      .from(wholesaleProducts);
+    return c.json({ items: rows, total });
+  },
+);
+
+wholesaleProductsRouter.get(
+  "/:id",
+  zValidator("param", productIdParams, (result, c) => {
+    if (!result.success) {
+      return c.json({ error: "Invalid product ID" }, 400);
+    }
+  }),
+  async (c) => {
+    const { id } = c.req.valid("param");
+    const [product] = await db
+      .select()
+      .from(wholesaleProducts)
+      .where(eq(wholesaleProducts.id, id))
+      .limit(1);
+
+    if (!product) {
+      return c.json({ error: "Not Found" }, 404);
+    }
+
+    return c.json(product);
+  },
+);
 
 wholesaleProductsRouter.post(
   "/",
