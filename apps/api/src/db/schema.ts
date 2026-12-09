@@ -29,3 +29,12 @@ export const products = sqliteTable("products", {
   price: integer("price").notNull(),
   inStock: integer("in_stock", { mode: "boolean" }).notNull(),
 });
+
+export const wholesaleProducts = sqliteTable("wholesale_products", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  price: integer("price").notNull(),
+  amount: integer("amount").notNull(),
+  image: text("image"),
+});

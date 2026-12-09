@@ -9,6 +9,11 @@
 - Validate request parameters, query strings, and bodies with Zod and `zValidator` from `@hono/zod-validator`. Access validated values with `c.req.valid()` and return a JSON error with status 400 for invalid input.
 - Return JSON responses and use the existing `{ error: "..." }` format for errors. Return 404 for missing resources and rely on the centralized error handler in `src/app.ts` for unexpected errors.
 
+## File uploads
+
+- Store files in a subdirectory of `storage/` relative to the server's working directory. Generate UUID filenames with an extension based on the MIME type, create the directory recursively, and write with `flag: "wx"`. Save the public URL in the database and remove the uploaded file if the insert fails.
+- `src/app.ts` serves everything under `storage/` publicly at the URL root before matching routes: `storage/wholesale-products/example.webp` maps to `/wholesale-products/example.webp`. Do not put private files there. The storage directory must persist across restarts.
+
 ## Authentication
 
 - Use `adminOnly` or `customerOnly` from `src/middleware/auth.ts` to protect routes by role. The middleware verifies the signed `session` cookie and validates its claims with Zod; invalid sessions return 401 and role mismatches return 403.
