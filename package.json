@@ -1,0 +1,7 @@
+{
+  "name": "pistachio",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ]
+}
