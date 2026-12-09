@@ -15,6 +15,14 @@ export const users = sqliteTable("users", {
     .$onUpdate(() => new Date()),
 });
 
+export const otpChallenges = sqliteTable("otp_challenges", {
+  phoneNumber: text("phone_number").primaryKey(),
+  codeHash: text("code_hash").notNull(),
+  expiresAt: integer("expires_at").notNull(),
+  requestedAt: integer("requested_at").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+});
+
 export const products = sqliteTable("products", {
   id: integer("id").primaryKey(),
   title: text("title").notNull(),

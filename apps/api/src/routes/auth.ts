@@ -1,12 +1,13 @@
 import { zValidator } from "@hono/zod-validator";
 import { verify } from "argon2";
-import { eq } from "drizzle-orm";
-import { Hono } from "hono";
+import { and, eq, gt, lt, lte, ne, sql } from "drizzle-orm";
+import { Hono, type Context } from "hono";
 import { deleteCookie, setCookie } from "hono/cookie";
 import { sign } from "hono/jwt";
+import { createHmac, randomInt } from "node:crypto";
 import * as z from "zod";
 import { db } from "../db/index.js";
-import { users } from "../db/schema.js";
+import { otpChallenges, users } from "../db/schema.js";
 import { authenticated, type SessionVariables } from "../middleware/auth.js";
 
 const authRouter = new Hono<{ Variables: SessionVariables }>();
@@ -14,7 +15,59 @@ const loginBody = z.object({
   phoneNumber: z.string().min(1),
   password: z.string().min(1),
 });
+const phoneNumberSchema = z
+  .string()
+  .trim()
+  .regex(/^09\d{9}$/);
+const requestOtpBody = z.object({ phoneNumber: phoneNumberSchema });
+const verifyOtpBody = requestOtpBody.extend({
+  code: z.string().regex(/^\d{6}$/),
+});
 const sessionDuration = 30 * 24 * 60 * 60;
+const otpDuration = 5 * 60;
+const otpRequestInterval = 60;
+const otpMaxAttempts = 5;
+
+function getSecret() {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error("JWT_SECRET is required");
+  }
+  return secret;
+}
+
+function hashOtp(phoneNumber: string, code: string, secret: string) {
+  return createHmac("sha256", secret)
+    .update(`${phoneNumber}:${code}`)
+    .digest("hex");
+}
+
+async function setSession(
+  c: Context,
+  user: { id: number; phoneNumber: string; role: "admin" | "customer" },
+) {
+  const issuedAt = Math.floor(Date.now() / 1000);
+  const token = await sign(
+    {
+      sub: String(user.id),
+      role: user.role,
+      iat: issuedAt,
+      exp: issuedAt + sessionDuration,
+    },
+    getSecret(),
+    "HS256",
+  );
+
+  setCookie(c, "session", token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "Lax",
+    path: "/",
+    maxAge: sessionDuration,
+  });
+
+  return { id: user.id, phoneNumber: user.phoneNumber, role: user.role };
+}
 
 authRouter.get("/me", authenticated, async (c) => {
   const [user] = await db
@@ -36,6 +89,102 @@ authRouter.post("/logout", authenticated, (c) => {
 });
 
 authRouter.post(
+  "/request-otp",
+  zValidator("json", requestOtpBody, (result, c) => {
+    if (!result.success) {
+      return c.json({ error: "Invalid OTP request input" }, 400);
+    }
+  }),
+  async (c) => {
+    const { phoneNumber } = c.req.valid("json");
+    const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+    const now = Math.floor(Date.now() / 1000);
+    const challenge = {
+      phoneNumber,
+      codeHash: hashOtp(phoneNumber, code, getSecret()),
+      expiresAt: now + otpDuration,
+      requestedAt: now,
+      attempts: 0,
+    };
+    const inserted = await db
+      .insert(otpChallenges)
+      .values(challenge)
+      .onConflictDoUpdate({
+        target: otpChallenges.phoneNumber,
+        set: challenge,
+        setWhere: lte(otpChallenges.requestedAt, now - otpRequestInterval),
+      })
+      .returning({ phoneNumber: otpChallenges.phoneNumber });
+
+    if (!inserted.length) {
+      return c.json(
+        { error: "Please wait before requesting another code" },
+        429,
+      );
+    }
+
+    console.log(`OTP for ${phoneNumber}: ${code}`);
+    return c.json({ success: true });
+  },
+);
+
+authRouter.post(
+  "/verify-otp",
+  zValidator("json", verifyOtpBody, (result, c) => {
+    if (!result.success) {
+      return c.json({ error: "Invalid OTP verification input" }, 400);
+    }
+  }),
+  async (c) => {
+    const { phoneNumber, code } = c.req.valid("json");
+    const now = Math.floor(Date.now() / 1000);
+    const codeHash = hashOtp(phoneNumber, code, getSecret());
+    const [challenge] = await db
+      .delete(otpChallenges)
+      .where(
+        and(
+          eq(otpChallenges.phoneNumber, phoneNumber),
+          eq(otpChallenges.codeHash, codeHash),
+          gt(otpChallenges.expiresAt, now),
+          lt(otpChallenges.attempts, otpMaxAttempts),
+        ),
+      )
+      .returning({ phoneNumber: otpChallenges.phoneNumber });
+
+    if (!challenge) {
+      await db
+        .update(otpChallenges)
+        .set({ attempts: sql`${otpChallenges.attempts} + 1` })
+        .where(
+          and(
+            eq(otpChallenges.phoneNumber, phoneNumber),
+            ne(otpChallenges.codeHash, codeHash),
+            gt(otpChallenges.expiresAt, now),
+            lt(otpChallenges.attempts, otpMaxAttempts),
+          ),
+        );
+      return c.json({ error: "Invalid or expired OTP" }, 400);
+    }
+
+    await db
+      .insert(users)
+      .values({ phoneNumber, role: "customer" })
+      .onConflictDoNothing({ target: users.phoneNumber });
+    const [user] = await db
+      .select()
+      .from(users)
+      .where(eq(users.phoneNumber, phoneNumber))
+      .limit(1);
+
+    if (!user || user.role !== "customer") {
+      return c.json({ error: "Invalid or expired OTP" }, 400);
+    }
+
+    return c.json(await setSession(c, user));
+  },
+);
+
+authRouter.post(
   "/login",
   zValidator("json", loginBody, (result, c) => {
     if (!result.success) {
@@ -54,36 +203,7 @@ authRouter.post(
       return c.json({ error: "Invalid credentials" }, 401);
     }
 
-    const secret = process.env.JWT_SECRET;
-    if (!secret) {
-      throw new Error("JWT_SECRET is required");
-    }
-
-    const issuedAt = Math.floor(Date.now() / 1000);
-    const token = await sign(
-      {
-        sub: String(user.id),
-        role: user.role,
-        iat: issuedAt,
-        exp: issuedAt + sessionDuration,
-      },
-      secret,
-      "HS256",
-    );
-
-    setCookie(c, "session", token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "Lax",
-      path: "/",
-      maxAge: sessionDuration,
-    });
-
-    return c.json({
-      id: user.id,
-      phoneNumber: user.phoneNumber,
-      role: user.role,
-    });
+    return c.json(await setSession(c, user));
   },
 );
 
