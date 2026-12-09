@@ -1,10 +1,12 @@
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
+import authRouter from "./routes/auth.js";
 import productsRouter from "./routes/products.js";
 
 const app = new Hono();
 
 app.get("/", (c) => c.text("Hello Node.js!"));
+app.route("/auth", authRouter);
 app.route("/products", productsRouter);
 
 app.notFound((c) => c.json({ error: "Not Found" }, 404));

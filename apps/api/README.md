@@ -1,9 +1,20 @@
-# API database
+# API
 
-Copy `.env.example` to `.env` and set `DB_FILE_NAME` to a libSQL SQLite URL.
-The example uses `file:local.db`, relative to the API directory. Keep database
-files and environment secrets out of version control.
+Copy `.env.example` to `.env` and configure its values:
 
-From `apps/api`, generate migrations with `npm run db:generate`, then apply
-them with `npm run db:migrate`. `npm run db:push` and `npm run db:studio` are
-also available for local development.
+```sh
+cp .env.example .env
+```
+
+## Scripts
+
+Run from `apps/api`:
+
+- `npm run dev` — start the development server with automatic reload.
+- `npm run build` — compile TypeScript into `dist`.
+- `npm run start` — start the compiled server.
+- `npm run db:generate` — generate database migrations from the schema.
+- `npm run db:migrate` — apply database migrations.
+- `npm run db:push` — apply the schema directly to the database.
+- `npm run db:seed` — seed the database with initial data.
+- `npm run db:studio` — open Drizzle Studio.
