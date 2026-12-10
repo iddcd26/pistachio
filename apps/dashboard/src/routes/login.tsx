@@ -2,6 +2,8 @@ import { PistachioIcon } from "@/components/pistachio-icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Spinner } from "@/components/ui/spinner";
+import { requestOtp } from "@/lib/api";
 import {
   ArrowLeft,
   ArrowUpLeft,
@@ -11,7 +13,11 @@ import {
   Smartphone,
   Sparkles,
 } from "lucide-react";
-import { useState, type SubmitEvent } from "react";
+import { useEffect, useRef, useState, type SubmitEvent } from "react";
+import { toast } from "sonner";
+import * as z from "zod";
+
+const phoneSchema = z.string().regex(/^09[0-9]{9}$/);
 
 function PistachioIllustration() {
   return (
@@ -30,11 +36,47 @@ function PistachioIllustration() {
 
 function CustomerLogin() {
   const [phone, setPhone] = useState("");
-  const [showNotice, setShowNotice] = useState(false);
+  const [otp, setOtp] = useState("");
+  const [isPhoneInvalid, setIsPhoneInvalid] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showOtp, setShowOtp] = useState(false);
+  const otpRef = useRef<HTMLInputElement>(null);
 
-  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
+  useEffect(() => {
+    if (showOtp) otpRef.current?.focus();
+  }, [showOtp]);
+
+  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    setShowNotice(true);
+    if (isSubmitting) return;
+
+    if (!phoneSchema.safeParse(phone).success) {
+      setIsPhoneInvalid(true);
+      toast.error("شماره موبایل معتبر وارد کنید.", { id: "otp-request-error" });
+      return;
+    }
+
+    setIsPhoneInvalid(false);
+    setIsSubmitting(true);
+    try {
+      const response = await requestOtp(phone);
+      if (!response.ok) {
+        toast.error(
+          response.status === 429
+            ? "لطفاً پیش از درخواست دوباره کمی صبر کنید."
+            : "ارسال کد ناموفق بود. لطفاً دوباره تلاش کنید.",
+          { id: "otp-request-error" },
+        );
+        return;
+      }
+      setShowOtp(true);
+    } catch {
+      toast.error("ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.", {
+        id: "otp-request-error",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -74,59 +116,105 @@ function CustomerLogin() {
               به پسته عادل خوش اومدی<span className="text-primary">.</span>
             </h1>
             <p className="mt-4 text-sm leading-8 text-muted-foreground">
-              برای ورود یا ساخت حساب کاربری، شماره موبایلت رو وارد کن. به همین
-              سادگی!
+              {showOtp
+                ? "کد تایید رو برای شماره موبایلت وارد کن."
+                : "برای ورود یا ساخت حساب کاربری، شماره موبایلت رو وارد کن. به همین سادگی!"}
             </p>
 
-            <form className="mt-10" onSubmit={handleSubmit}>
-              <div className="flex items-center justify-between">
+            <div className="mt-10 grid">
+              <form
+                className={`col-start-1 row-start-1 transition-opacity duration-500 motion-reduce:transition-none ${showOtp ? "pointer-events-none opacity-0" : "opacity-100"}`}
+                onSubmit={handleSubmit}
+                inert={showOtp}
+                aria-hidden={showOtp}
+                noValidate
+              >
+                <div className="flex items-center justify-between">
+                  <Label
+                    htmlFor="customer-phone"
+                    className="text-[13px] font-bold text-card-foreground"
+                  >
+                    شماره موبایل
+                  </Label>
+                  <span className="text-[11px] text-muted-foreground">
+                    بدون نیاز به رمز عبور
+                  </span>
+                </div>
+                <div className="relative mt-3">
+                  <Smartphone
+                    className="pointer-events-none absolute top-1/2 right-4 size-4.5 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    id="customer-phone"
+                    name="phone"
+                    type="tel"
+                    inputMode="numeric"
+                    autoComplete="tel"
+                    value={phone}
+                    onChange={(event) => {
+                      setPhone(event.target.value.replace(/[^0-9]/g, ""));
+                      setIsPhoneInvalid(false);
+                    }}
+                    disabled={isSubmitting}
+                    aria-invalid={isPhoneInvalid}
+                    required
+                    dir="ltr"
+                    placeholder="0912 345 6789"
+                    className="h-15 rounded-2xl border-input bg-muted/50 pr-12 pl-4 text-left font-[Arial,sans-serif] text-base tracking-[0.08em] text-foreground placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-ring/30 dark:bg-muted/50"
+                  />
+                </div>
+                <Button
+                  type="submit"
+                  disabled={isSubmitting}
+                  aria-busy={isSubmitting}
+                  className="mt-5 h-15 w-full rounded-2xl bg-primary text-sm font-bold text-primary-foreground shadow-lg transition-all hover:-translate-y-0.5 hover:bg-primary/90"
+                >
+                  ادامه و دریافت کد تایید
+                  {isSubmitting ? (
+                    <Spinner className="mr-2" aria-hidden="true" />
+                  ) : (
+                    <ArrowLeft className="mr-2 size-4" aria-hidden="true" />
+                  )}
+                </Button>
+              </form>
+              <div
+                className={`col-start-1 row-start-1 transition-opacity duration-500 motion-reduce:transition-none ${showOtp ? "opacity-100 motion-safe:delay-500" : "pointer-events-none opacity-0"}`}
+                inert={!showOtp}
+                aria-hidden={!showOtp}
+              >
                 <Label
-                  htmlFor="customer-phone"
+                  htmlFor="customer-otp"
                   className="text-[13px] font-bold text-card-foreground"
                 >
-                  شماره موبایل
+                  کد تایید
                 </Label>
-                <span className="text-[11px] text-muted-foreground">
-                  بدون نیاز به رمز عبور
-                </span>
-              </div>
-              <div className="relative mt-3">
-                <Smartphone
-                  className="pointer-events-none absolute top-1/2 right-4 size-4.5 -translate-y-1/2 text-muted-foreground"
-                  aria-hidden="true"
-                />
                 <Input
-                  id="customer-phone"
-                  name="phone"
-                  type="tel"
+                  ref={otpRef}
+                  id="customer-otp"
+                  name="otp"
+                  type="text"
                   inputMode="numeric"
-                  autoComplete="tel"
-                  value={phone}
+                  autoComplete="one-time-code"
+                  value={otp}
                   onChange={(event) =>
-                    setPhone(event.target.value.replace(/[^0-9]/g, ""))
+                    setOtp(
+                      event.target.value.replace(/[^0-9]/g, "").slice(0, 6),
+                    )
                   }
-                  required
                   dir="ltr"
-                  placeholder="0912 345 6789"
-                  className="h-15 rounded-2xl border-input bg-muted/50 pr-12 pl-4 text-left font-[Arial,sans-serif] text-base tracking-[0.08em] text-foreground placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-ring/30 dark:bg-muted/50"
+                  placeholder="000000"
+                  className="mt-3 h-15 rounded-2xl border-input bg-muted/50 px-4 text-left font-[Arial,sans-serif] text-base tracking-[0.08em] text-foreground placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-ring/30 dark:bg-muted/50"
                 />
-              </div>
-              <Button
-                type="submit"
-                className="mt-5 h-15 w-full rounded-2xl bg-primary text-sm font-bold text-primary-foreground shadow-lg transition-all hover:-translate-y-0.5 hover:bg-primary/90"
-              >
-                ادامه و دریافت کد تایید
-                <ArrowLeft className="mr-2 size-4" />
-              </Button>
-              {showNotice && (
-                <p
-                  role="status"
-                  className="mt-4 rounded-xl bg-secondary px-4 py-3 text-center text-xs leading-6 text-secondary-foreground"
+                <Button
+                  type="button"
+                  className="mt-5 h-15 w-full rounded-2xl bg-primary text-sm font-bold text-primary-foreground shadow-lg transition-all hover:-translate-y-0.5 hover:bg-primary/90"
                 >
-                  ورود با شماره موبایل به‌زودی فعال می‌شود.
-                </p>
-              )}
-            </form>
+                  تایید و ورود
+                  <ArrowLeft className="mr-2 size-4" aria-hidden="true" />
+                </Button>
+              </div>
+            </div>
             <div className="mt-8 flex items-center justify-center gap-2 text-xs text-muted-foreground">
               <LockKeyhole className="size-3.5" aria-hidden="true" />
               اطلاعات شما پیش ما امن و محفوظ است
