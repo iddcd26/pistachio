@@ -11,7 +11,9 @@
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
     "db:seed": "tsx src/db/seed.ts",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "customer:create": "tsx scripts/create-customer.ts",
+    "order:create": "tsx scripts/create-order.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",

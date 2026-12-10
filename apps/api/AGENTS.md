@@ -3,6 +3,12 @@
 - SQLite uses Drizzle ORM with the libSQL client. The schema is in `src/db/schema.ts`, the connection is in `src/db/index.ts`, and Drizzle Kit is configured in `drizzle.config.ts`.
 - Set `DB_FILE_NAME` as shown in `.env.example`. Database scripts are listed in `package.json`.
 
+## Scripts
+
+- Place standalone CLI scripts in `scripts/` and expose them through `package.json`.
+- `npm run customer:create -- 09123456789` creates an OTP-only customer. It validates the phone number with Zod and prints the customer or a JSON error.
+- `npm run order:create -- '<json>'` creates a pending order and its items atomically. It validates the customer ID and item snapshots with Zod and prints the order or a JSON error; see `README.md` for the input format.
+
 ## Routes
 
 - Group related routes in a separate Hono router under `src/routes/`, export it as default, and mount it with `app.route()` in `src/app.ts`.

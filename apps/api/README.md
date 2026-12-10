@@ -18,3 +18,11 @@ Run from `apps/api`:
 - `npm run db:push` — apply the schema directly to the database.
 - `npm run db:seed` — seed the database with initial data.
 - `npm run db:studio` — open Drizzle Studio.
+- `npm run customer:create -- 09123456789` — create an OTP-only customer.
+  The command prints the new customer as JSON, or a JSON error and a nonzero
+  exit code if the phone number is invalid, already in use, or creation fails.
+- `npm run order:create -- '{"customerId":1,"items":[{"title":"Pistachios","unitPrice":1000000,"quantity":1}]}'`
+  — create a pending order for an existing customer. Provide at least one item;
+  prices must be nonnegative integers and quantities positive integers. The
+  command prints the order and items as JSON, or a JSON error and a nonzero exit
+  code.
