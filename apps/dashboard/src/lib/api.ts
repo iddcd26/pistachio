@@ -33,3 +33,12 @@ export async function login(phoneNumber: string, password: string) {
   const user = z.object({ role: z.string() }).parse(await response.json());
   return { ok: true as const, user };
 }
+
+export async function logout() {
+  const response = await fetch(`${apiUrl}/auth/logout`, {
+    method: "POST",
+    credentials: "include",
+  });
+
+  return { ok: response.ok, status: response.status };
+}
