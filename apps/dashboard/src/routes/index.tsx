@@ -19,6 +19,7 @@ import {
   productsLoader,
   wholesaleProductsLoader,
 } from "@/routes/loaders";
+import CustomerLogin from "@/routes/login";
 import Orders from "@/routes/orders";
 import Products from "@/routes/products";
 import WholesaleProducts from "@/routes/wholesale-products";
@@ -37,6 +38,10 @@ export const routes: RouteObject[] = [
       {
         path: "/",
         element: <Home />,
+      },
+      {
+        path: "/login",
+        element: <CustomerLogin />,
       },
       {
         path: "/admin",
