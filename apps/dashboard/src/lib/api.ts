@@ -1,8 +1,16 @@
+import type { Product } from "@/lib/types";
 import * as z from "zod";
 
 const apiUrl = (
   import.meta.env.VITE_API_URL || "http://localhost:3000"
 ).replace(/\/$/, "");
+
+const productSchema = z.object({
+  id: z.number(),
+  title: z.string(),
+  price: z.number(),
+  inStock: z.boolean(),
+}) satisfies z.ZodType<Product>;
 
 export async function getCurrentUser(signal?: AbortSignal) {
   const response = await fetch(`${apiUrl}/auth/me`, {
@@ -32,6 +40,20 @@ export async function getAdminStats(signal?: AbortSignal) {
     .object({ adminCount: z.number() })
     .parse(await response.json());
   return { ok: true as const, stats };
+}
+
+export async function getProducts(signal?: AbortSignal) {
+  const response = await fetch(`${apiUrl}/products`, {
+    credentials: "include",
+    signal,
+  });
+
+  if (!response.ok) {
+    return { ok: false as const, status: response.status };
+  }
+
+  const products = z.array(productSchema).parse(await response.json());
+  return { ok: true as const, products };
 }
 
 export async function login(phoneNumber: string, password: string) {

@@ -10,6 +10,13 @@ import wholesaleProductsRouter from "./routes/wholesale-products.js";
 const app = new Hono();
 const allowedOrigins = ["http://localhost:5173"];
 
+if (process.env.NODE_ENV !== "production") {
+  app.use("/*", async (_c, next) => {
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    await next();
+  });
+}
+
 app.use("/*", cors({ origin: allowedOrigins, credentials: true }));
 
 app.use(
