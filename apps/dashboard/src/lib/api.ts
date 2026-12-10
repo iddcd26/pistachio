@@ -66,31 +66,27 @@ export async function getProducts(signal?: AbortSignal) {
   return { ok: true as const, products };
 }
 
-export async function getWholesaleProducts(signal?: AbortSignal) {
-  const products: WholesaleProduct[] = [];
-  const limit = 100;
-  let page = 1;
+export async function getWholesaleProducts(
+  page: number,
+  limit: number,
+  signal?: AbortSignal,
+) {
+  const response = await fetch(
+    `${apiUrl}/wholesale-products?page=${page}&limit=${limit}`,
+    { credentials: "include", signal },
+  );
 
-  while (true) {
-    const response = await fetch(
-      `${apiUrl}/wholesale-products?page=${page}&limit=${limit}`,
-      { credentials: "include", signal },
-    );
-
-    if (!response.ok) {
-      return { ok: false as const, status: response.status };
-    }
-
-    const result = z
-      .object({ items: z.array(wholesaleProductSchema), total: z.number() })
-      .parse(await response.json());
-    products.push(...result.items);
-
-    if (products.length >= result.total || result.items.length === 0) {
-      return { ok: true as const, products };
-    }
-    page++;
+  if (!response.ok) {
+    return { ok: false as const, status: response.status };
   }
+
+  const result = z
+    .object({
+      items: z.array(wholesaleProductSchema),
+      total: z.number().int().nonnegative(),
+    })
+    .parse(await response.json());
+  return { ok: true as const, ...result };
 }
 
 export async function createWholesaleProduct(body: FormData) {

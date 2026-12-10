@@ -4,7 +4,7 @@ import {
   getProducts,
   getWholesaleProducts,
 } from "@/lib/api";
-import { redirect, type LoaderFunctionArgs } from "react-router";
+import { redirect, replace, type LoaderFunctionArgs } from "react-router";
 
 export async function adminLoader({ request }: LoaderFunctionArgs) {
   const response = await getCurrentUser(request.signal);
@@ -66,10 +66,32 @@ export async function productsLoader({ request }: LoaderFunctionArgs) {
 }
 
 export async function wholesaleProductsLoader({ request }: LoaderFunctionArgs) {
+  const limit = 12;
+  const url = new URL(request.url);
+  const pageParam = url.searchParams.get("page");
+  const page = pageParam === null ? 1 : Number(pageParam);
+
+  function redirectToPage(target: number) {
+    if (target === 1) {
+      url.searchParams.delete("page");
+    } else {
+      url.searchParams.set("page", String(target));
+    }
+    return replace(`${url.pathname}${url.search}${url.hash}`);
+  }
+
+  if (
+    (pageParam !== null && !/^[1-9]\d*$/.test(pageParam)) ||
+    !Number.isSafeInteger(page) ||
+    !Number.isSafeInteger((page - 1) * limit)
+  ) {
+    return redirectToPage(1);
+  }
+
   let response: Awaited<ReturnType<typeof getWholesaleProducts>>;
 
   try {
-    response = await getWholesaleProducts(request.signal);
+    response = await getWholesaleProducts(page, limit, request.signal);
   } catch (error) {
     if (request.signal.aborted) throw error;
     throw new Response("Unable to load wholesale products", { status: 503 });
@@ -83,7 +105,10 @@ export async function wholesaleProductsLoader({ request }: LoaderFunctionArgs) {
     throw new Response("Unable to load wholesale products", { status: 503 });
   }
 
-  return response.products;
+  const totalPages = Math.max(1, Math.ceil(response.total / limit));
+  if (page > totalPages) return redirectToPage(totalPages);
+
+  return { products: response.items, page, totalPages };
 }
 
 export function notFoundLoader() {
