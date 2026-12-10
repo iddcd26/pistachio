@@ -111,8 +111,10 @@ export function CustomerOrderItem({
                       {item.title}
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      تعداد: {item.quantity.toLocaleString("fa-IR")} · قیمت
-                      واحد: {item.unitPrice.toLocaleString("fa-IR")}
+                      وزن: {item.quantity.toLocaleString("fa-IR")} کیلوگرم
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      قیمت هر کیلوگرم: {item.unitPrice.toLocaleString("fa-IR")}
                     </p>
                   </div>
                   <span className="shrink-0 text-sm font-bold tabular-nums">
