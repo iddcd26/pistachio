@@ -15,9 +15,11 @@ import {
   adminLoader,
   adminStatsLoader,
   notFoundLoader,
+  ordersLoader,
   productsLoader,
   wholesaleProductsLoader,
 } from "@/routes/loaders";
+import Orders from "@/routes/orders";
 import Products from "@/routes/products";
 import WholesaleProducts from "@/routes/wholesale-products";
 import { Outlet, type RouteObject } from "react-router";
@@ -75,7 +77,11 @@ export const routes: RouteObject[] = [
             loader: wholesaleProductsLoader,
             element: <WholesaleProducts />,
           },
-          { path: "orders", element: <h1 className="px-4">سفارش‌ها</h1> },
+          {
+            path: "orders",
+            loader: ordersLoader,
+            element: <Orders />,
+          },
         ],
       },
       {

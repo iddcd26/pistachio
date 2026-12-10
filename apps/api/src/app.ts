@@ -4,6 +4,7 @@ import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import authRouter from "./routes/auth.js";
 import dashboardRouter from "./routes/dashboard.js";
+import ordersRouter from "./routes/orders.js";
 import productsRouter from "./routes/products.js";
 import wholesaleProductsRouter from "./routes/wholesale-products.js";
 
@@ -30,6 +31,7 @@ app.use(
 app.get("/", (c) => c.text("Hello Node.js!"));
 app.route("/auth", authRouter);
 app.route("/dashboard", dashboardRouter);
+app.route("/", ordersRouter);
 app.route("/products", productsRouter);
 app.route("/wholesale-products", wholesaleProductsRouter);
 

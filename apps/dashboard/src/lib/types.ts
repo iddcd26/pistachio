@@ -14,3 +14,15 @@ export type WholesaleProduct = {
   image: string | null;
   createdAt: string;
 };
+
+export type Order = {
+  id: number;
+  customerId: number;
+  status: "pending" | "processing" | "completed" | "cancelled";
+  createdAt: string;
+  updatedAt: string;
+  customer: {
+    id: number;
+    phoneNumber: string;
+  };
+};

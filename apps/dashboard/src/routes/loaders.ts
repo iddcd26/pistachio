@@ -1,6 +1,7 @@
 import {
   getAdminStats,
   getCurrentUser,
+  getOrders,
   getProducts,
   getWholesaleProducts,
 } from "@/lib/api";
@@ -109,6 +110,52 @@ export async function wholesaleProductsLoader({ request }: LoaderFunctionArgs) {
   if (page > totalPages) return redirectToPage(totalPages);
 
   return { products: response.items, page, totalPages };
+}
+
+export async function ordersLoader({ request }: LoaderFunctionArgs) {
+  const limit = 12;
+  const url = new URL(request.url);
+  const pageParam = url.searchParams.get("page");
+  const page = pageParam === null ? 1 : Number(pageParam);
+
+  function redirectToPage(target: number) {
+    if (target === 1) {
+      url.searchParams.delete("page");
+    } else {
+      url.searchParams.set("page", String(target));
+    }
+    return replace(`${url.pathname}${url.search}${url.hash}`);
+  }
+
+  if (
+    (pageParam !== null && !/^[1-9]\d*$/.test(pageParam)) ||
+    !Number.isSafeInteger(page) ||
+    !Number.isSafeInteger((page - 1) * limit)
+  ) {
+    return redirectToPage(1);
+  }
+
+  let response: Awaited<ReturnType<typeof getOrders>>;
+
+  try {
+    response = await getOrders(page, limit, request.signal);
+  } catch (error) {
+    if (request.signal.aborted) throw error;
+    throw new Response("Unable to load orders", { status: 503 });
+  }
+
+  if (!response.ok) {
+    if (response.status === 401) return redirect("/admin/login");
+    if (response.status === 403) {
+      throw new Response("Forbidden", { status: 403 });
+    }
+    throw new Response("Unable to load orders", { status: 503 });
+  }
+
+  const totalPages = Math.max(1, Math.ceil(response.total / limit));
+  if (page > totalPages) return redirectToPage(totalPages);
+
+  return { orders: response.items, page, totalPages };
 }
 
 export function notFoundLoader() {
