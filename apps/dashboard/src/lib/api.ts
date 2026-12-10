@@ -67,6 +67,17 @@ export async function updateProductInStock(id: number, inStock: boolean) {
   return { ok: response.ok, status: response.status };
 }
 
+export async function updateProductPrice(id: number, price: number) {
+  const response = await fetch(`${apiUrl}/products/${id}/price`, {
+    method: "PATCH",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ price }),
+  });
+
+  return { ok: response.ok, status: response.status };
+}
+
 export async function login(phoneNumber: string, password: string) {
   const response = await fetch(`${apiUrl}/auth/login`, {
     method: "POST",
