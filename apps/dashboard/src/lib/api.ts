@@ -1,4 +1,9 @@
-import type { Order, Product, WholesaleProduct } from "@/lib/types";
+import type {
+  CustomerOrder,
+  Order,
+  Product,
+  WholesaleProduct,
+} from "@/lib/types";
 import * as z from "zod";
 
 export const apiUrl = (
@@ -22,17 +27,13 @@ const wholesaleProductSchema = z.object({
   createdAt: z.string(),
 }) satisfies z.ZodType<WholesaleProduct>;
 
-const orderSchema = z.object({
+const customerOrderSchema = z.object({
   id: z.number(),
   customerId: z.number(),
   note: z.string(),
   status: z.enum(["pending", "processing", "completed", "cancelled"]),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
-  customer: z.object({
-    id: z.number(),
-    phoneNumber: z.string(),
-  }),
   items: z.array(
     z.object({
       id: z.number(),
@@ -42,6 +43,13 @@ const orderSchema = z.object({
       quantity: z.number(),
     }),
   ),
+}) satisfies z.ZodType<CustomerOrder>;
+
+const orderSchema = customerOrderSchema.extend({
+  customer: z.object({
+    id: z.number(),
+    phoneNumber: z.string(),
+  }),
 }) satisfies z.ZodType<Order>;
 
 export async function getCurrentUser(signal?: AbortSignal) {
@@ -133,6 +141,29 @@ export async function getOrders(
   const result = z
     .object({
       items: z.array(orderSchema),
+      total: z.number().int().nonnegative(),
+    })
+    .parse(await response.json());
+  return { ok: true as const, ...result };
+}
+
+export async function getCustomerOrders(
+  page: number,
+  limit: number,
+  signal?: AbortSignal,
+) {
+  const response = await fetch(`${apiUrl}/orders?page=${page}&limit=${limit}`, {
+    credentials: "include",
+    signal,
+  });
+
+  if (!response.ok) {
+    return { ok: false as const, status: response.status };
+  }
+
+  const result = z
+    .object({
+      items: z.array(customerOrderSchema),
       total: z.number().int().nonnegative(),
     })
     .parse(await response.json());

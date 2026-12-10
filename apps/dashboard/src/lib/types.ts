@@ -15,17 +15,13 @@ export type WholesaleProduct = {
   createdAt: string;
 };
 
-export type Order = {
+export type CustomerOrder = {
   id: number;
   customerId: number;
   note: string;
   status: "pending" | "processing" | "completed" | "cancelled";
   createdAt: string;
   updatedAt: string;
-  customer: {
-    id: number;
-    phoneNumber: string;
-  };
   items: {
     id: number;
     orderId: number;
@@ -33,4 +29,11 @@ export type Order = {
     unitPrice: number;
     quantity: number;
   }[];
+};
+
+export type Order = CustomerOrder & {
+  customer: {
+    id: number;
+    phoneNumber: string;
+  };
 };
