@@ -6,7 +6,7 @@ import { adminOnly } from "../middleware/auth.js";
 
 const dashboardRouter = new Hono();
 
-dashboardRouter.get("/stats", adminOnly, async (c) => {
+dashboardRouter.get("/admin/stats", adminOnly, async (c) => {
   const [stats] = await db
     .select({ adminCount: count() })
     .from(users)
