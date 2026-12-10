@@ -18,6 +18,22 @@ export async function getCurrentUser(signal?: AbortSignal) {
   return { ok: true as const, user };
 }
 
+export async function getAdminStats(signal?: AbortSignal) {
+  const response = await fetch(`${apiUrl}/dashboard/admin/stats`, {
+    credentials: "include",
+    signal,
+  });
+
+  if (!response.ok) {
+    return { ok: false as const, status: response.status };
+  }
+
+  const stats = z
+    .object({ adminCount: z.number() })
+    .parse(await response.json());
+  return { ok: true as const, stats };
+}
+
 export async function login(phoneNumber: string, password: string) {
   const response = await fetch(`${apiUrl}/auth/login`, {
     method: "POST",
