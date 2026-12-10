@@ -139,6 +139,15 @@ export async function getOrders(
   return { ok: true as const, ...result };
 }
 
+export async function transitionOrder(id: number, action: "next" | "cancel") {
+  const response = await fetch(`${apiUrl}/admin/orders/${id}/${action}`, {
+    method: "PATCH",
+    credentials: "include",
+  });
+
+  return { ok: response.ok, status: response.status };
+}
+
 export async function createWholesaleProduct(body: FormData) {
   const response = await fetch(`${apiUrl}/wholesale-products`, {
     method: "POST",

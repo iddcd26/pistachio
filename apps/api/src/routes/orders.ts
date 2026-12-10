@@ -1,5 +1,5 @@
 import { zValidator } from "@hono/zod-validator";
-import { count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
 import { db } from "../db/index.js";
@@ -12,12 +12,52 @@ const positiveIntegerQuery = z
   .regex(/^[1-9]\d*$/)
   .transform(Number)
   .pipe(z.number().int().positive());
+const orderIdParams = z.object({ id: positiveIntegerQuery });
 const paginationQuery = z
   .object({
     page: positiveIntegerQuery.default(1),
     limit: positiveIntegerQuery.pipe(z.number().max(100)).default(20),
   })
   .refine(({ page, limit }) => Number.isSafeInteger((page - 1) * limit));
+
+async function transitionOrder(id: number, action: "cancel" | "next") {
+  const [order] = await db
+    .update(orders)
+    .set({
+      status:
+        action === "cancel"
+          ? "cancelled"
+          : sql`case when ${orders.status} = 'pending' then 'processing' else 'completed' end`,
+    })
+    .where(
+      and(
+        eq(orders.id, id),
+        action === "cancel"
+          ? eq(orders.status, "pending")
+          : inArray(orders.status, ["pending", "processing"]),
+      ),
+    )
+    .returning();
+
+  if (order) {
+    return { body: order, status: 200 } as const;
+  }
+
+  const [existing] = await db
+    .select({ id: orders.id })
+    .from(orders)
+    .where(eq(orders.id, id))
+    .limit(1);
+
+  if (!existing) {
+    return { body: { error: "Not Found" }, status: 404 } as const;
+  }
+
+  return {
+    body: { error: "Invalid order status transition" },
+    status: 409,
+  } as const;
+}
 
 ordersRouter.get(
   "/admin/orders",
@@ -82,6 +122,36 @@ ordersRouter.get(
       })),
       total,
     });
+  },
+);
+
+ordersRouter.patch(
+  "/admin/orders/:id/cancel",
+  adminOnly,
+  zValidator("param", orderIdParams, (result, c) => {
+    if (!result.success) {
+      return c.json({ error: "Invalid order ID" }, 400);
+    }
+  }),
+  async (c) => {
+    const { id } = c.req.valid("param");
+    const result = await transitionOrder(id, "cancel");
+    return c.json(result.body, result.status);
+  },
+);
+
+ordersRouter.patch(
+  "/admin/orders/:id/next",
+  adminOnly,
+  zValidator("param", orderIdParams, (result, c) => {
+    if (!result.success) {
+      return c.json({ error: "Invalid order ID" }, 400);
+    }
+  }),
+  async (c) => {
+    const { id } = c.req.valid("param");
+    const result = await transitionOrder(id, "next");
+    return c.json(result.body, result.status);
   },
 );
 

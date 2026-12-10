@@ -3,12 +3,18 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { transitionOrder } from "@/lib/api";
 import type { Order } from "@/lib/types";
+import { useRef, useState } from "react";
+import { useRevalidator } from "react-router";
+import { toast } from "sonner";
 
 const statusLabels: Record<Order["status"], string> = {
   pending: "در انتظار بررسی",
@@ -23,6 +29,50 @@ const dateFormatter = new Intl.DateTimeFormat("fa-IR", {
 });
 
 export function OrderCard({ order }: { order: Order }) {
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [pendingAction, setPendingAction] = useState<"next" | "cancel" | null>(
+    null,
+  );
+  const isSubmitting = useRef(false);
+  const revalidator = useRevalidator();
+
+  async function updateStatus(action: "next" | "cancel") {
+    if (isSubmitting.current) return;
+
+    isSubmitting.current = true;
+    setPendingAction(action);
+    try {
+      const response = await transitionOrder(order.id, action);
+      if (!response.ok) {
+        toast.error(
+          response.status === 401
+            ? "نشست شما منقضی شده است. لطفاً دوباره وارد شوید."
+            : response.status === 403
+              ? "شما دسترسی تغییر وضعیت سفارش را ندارید."
+              : response.status === 404
+                ? "سفارش مورد نظر یافت نشد."
+                : response.status === 409
+                  ? "وضعیت سفارش تغییر کرده است. اطلاعات به‌روز می‌شود."
+                  : "تغییر وضعیت سفارش ناموفق بود. لطفاً دوباره تلاش کنید.",
+        );
+        if (response.status === 404 || response.status === 409) {
+          await revalidator.revalidate();
+        }
+        return;
+      }
+
+      toast.success(
+        action === "cancel" ? "سفارش لغو شد." : "وضعیت سفارش به‌روز شد.",
+      );
+      await revalidator.revalidate();
+    } catch {
+      toast.error("ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.");
+    } finally {
+      isSubmitting.current = false;
+      setPendingAction(null);
+    }
+  }
+
   return (
     <li className="min-w-0 rounded-lg border p-4">
       <h2 className="font-semibold">
@@ -48,7 +98,12 @@ export function OrderCard({ order }: { order: Order }) {
           </dd>
         </div>
       </dl>
-      <Dialog>
+      <Dialog
+        open={isDialogOpen}
+        onOpenChange={(open) => {
+          if (!isSubmitting.current) setIsDialogOpen(open);
+        }}
+      >
         <DialogTrigger
           render={
             <Button
@@ -62,6 +117,7 @@ export function OrderCard({ order }: { order: Order }) {
         </DialogTrigger>
         <DialogContent
           dir="rtl"
+          showCloseButton={!pendingAction}
           className="max-h-[90vh] overflow-y-auto scrollbar-none sm:max-w-lg [&::-webkit-scrollbar]:hidden"
         >
           <DialogHeader className="pe-8">
@@ -137,6 +193,37 @@ export function OrderCard({ order }: { order: Order }) {
               </span>
             </p>
           </section>
+          {(order.status === "pending" || order.status === "processing") && (
+            <DialogFooter className="flex-row">
+              {order.status === "pending" && (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  className="flex-1"
+                  disabled={pendingAction !== null}
+                  aria-busy={pendingAction === "cancel"}
+                  onClick={() => void updateStatus("cancel")}
+                >
+                  لغو سفارش
+                  {pendingAction === "cancel" && (
+                    <Spinner data-icon="inline-end" aria-hidden="true" />
+                  )}
+                </Button>
+              )}
+              <Button
+                type="button"
+                className="flex-1"
+                disabled={pendingAction !== null}
+                aria-busy={pendingAction === "next"}
+                onClick={() => void updateStatus("next")}
+              >
+                {order.status === "pending" ? "شروع پردازش" : "تکمیل سفارش"}
+                {pendingAction === "next" && (
+                  <Spinner data-icon="inline-end" aria-hidden="true" />
+                )}
+              </Button>
+            </DialogFooter>
+          )}
         </DialogContent>
       </Dialog>
     </li>
