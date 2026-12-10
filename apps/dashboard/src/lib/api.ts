@@ -25,6 +25,7 @@ const wholesaleProductSchema = z.object({
 const orderSchema = z.object({
   id: z.number(),
   customerId: z.number(),
+  note: z.string(),
   status: z.enum(["pending", "processing", "completed", "cancelled"]),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),

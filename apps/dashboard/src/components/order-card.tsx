@@ -7,6 +7,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import type { Order } from "@/lib/types";
 
 const statusLabels: Record<Order["status"], string> = {
@@ -61,7 +62,7 @@ export function OrderCard({ order }: { order: Order }) {
         </DialogTrigger>
         <DialogContent
           dir="rtl"
-          className="max-h-[90vh] overflow-y-auto [scrollbar-width:none] sm:max-w-lg [&::-webkit-scrollbar]:hidden"
+          className="max-h-[90vh] overflow-y-auto scrollbar-none sm:max-w-lg [&::-webkit-scrollbar]:hidden"
         >
           <DialogHeader className="pe-8">
             <DialogTitle>
@@ -89,6 +90,10 @@ export function OrderCard({ order }: { order: Order }) {
               </dd>
             </div>
           </dl>
+          <section className="space-y-2">
+            <h3 className="font-semibold">یادداشت سفارش</h3>
+            <Textarea aria-label="یادداشت سفارش" value={order.note} readOnly />
+          </section>
           <section className="space-y-3">
             <h3 className="font-semibold">اقلام سفارش</h3>
             {order.items.length === 0 ? (

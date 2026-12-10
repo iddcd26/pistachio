@@ -7,7 +7,7 @@
 
 - Place standalone CLI scripts in `scripts/` and expose them through `package.json`.
 - `npm run customer:create -- 09123456789` creates an OTP-only customer. It validates the phone number with Zod and prints the customer or a JSON error.
-- `npm run order:create -- '<json>'` creates a pending order and its items atomically. It validates the customer ID and item snapshots with Zod and prints the order or a JSON error; see `README.md` for the input format.
+- `npm run order:create -- '<json>'` creates an order and its items atomically. It validates the customer ID, note, status, and item snapshots with Zod and prints the order or a JSON error; see `README.md` for the input format.
 
 ## Routes
 

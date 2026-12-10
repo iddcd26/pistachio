@@ -47,6 +47,7 @@ export const orders = sqliteTable("orders", {
   customerId: integer("customer_id")
     .notNull()
     .references(() => users.id),
+  note: text("note").notNull(),
   status: text("status", {
     enum: ["pending", "processing", "completed", "cancelled"],
   })

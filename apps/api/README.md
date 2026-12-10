@@ -21,8 +21,9 @@ Run from `apps/api`:
 - `npm run customer:create -- 09123456789` — create an OTP-only customer.
   The command prints the new customer as JSON, or a JSON error and a nonzero
   exit code if the phone number is invalid, already in use, or creation fails.
-- `npm run order:create -- '{"customerId":1,"items":[{"title":"Pistachios","unitPrice":1000000,"quantity":1}]}'`
-  — create a pending order for an existing customer. Provide at least one item;
+- `npm run order:create -- '{"customerId":1,"note":"Deliver in the morning","status":"pending","items":[{"title":"Pistachios","unitPrice":1000000,"quantity":1}]}'`
+  — create an order for an existing customer. Provide a nonempty note, a status
+  (`pending`, `processing`, `completed`, or `cancelled`), and at least one item;
   prices must be nonnegative integers and quantities positive integers. The
   command prints the order and items as JSON, or a JSON error and a nonzero exit
   code.

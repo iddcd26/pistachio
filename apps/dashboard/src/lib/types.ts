@@ -18,6 +18,7 @@ export type WholesaleProduct = {
 export type Order = {
   id: number;
   customerId: number;
+  note: string;
   status: "pending" | "processing" | "completed" | "cancelled";
   createdAt: string;
   updatedAt: string;

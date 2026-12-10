@@ -4,6 +4,8 @@ import { orderItems, orders, users } from "../src/db/schema.js";
 
 const orderSchema = z.strictObject({
   customerId: z.number().int().positive(),
+  note: z.string().trim().min(1),
+  status: z.enum(orders.status.enumValues),
   items: z
     .array(
       z.strictObject({
@@ -20,7 +22,7 @@ async function main() {
 
   if (!args.success) {
     throw new Error(
-      "Expected one JSON argument containing customerId and items",
+      "Expected one JSON argument containing customerId, note, status, and items",
     );
   }
 
@@ -34,11 +36,11 @@ async function main() {
   const parsed = orderSchema.safeParse(input);
   if (!parsed.success) {
     throw new Error(
-      "Invalid order: customerId and at least one valid item are required",
+      "Invalid order: customerId, note, status, and at least one valid item are required",
     );
   }
 
-  const { customerId, items } = parsed.data;
+  const { customerId, note, status, items } = parsed.data;
   const { db } = await import("../src/db/index.js");
 
   try {
@@ -55,7 +57,7 @@ async function main() {
 
       const [order] = await tx
         .insert(orders)
-        .values({ customerId })
+        .values({ customerId, note, status })
         .returning();
       const createdItems = await tx
         .insert(orderItems)

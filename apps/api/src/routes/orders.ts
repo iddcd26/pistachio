@@ -33,6 +33,7 @@ ordersRouter.get(
       .select({
         id: orders.id,
         customerId: orders.customerId,
+        note: orders.note,
         status: orders.status,
         createdAt: orders.createdAt,
         updatedAt: orders.updatedAt,
