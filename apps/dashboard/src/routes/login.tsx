@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
-import { requestOtp } from "@/lib/api";
+import { requestOtp, verifyOtp } from "@/lib/api";
 import {
   ArrowLeft,
   ArrowUpLeft,
@@ -14,10 +14,12 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
+import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import * as z from "zod";
 
 const phoneSchema = z.string().regex(/^09[0-9]{9}$/);
+const otpSchema = z.string().regex(/^[0-9]{6}$/);
 
 function PistachioIllustration() {
   return (
@@ -35,9 +37,11 @@ function PistachioIllustration() {
 }
 
 function CustomerLogin() {
+  const navigate = useNavigate();
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [isPhoneInvalid, setIsPhoneInvalid] = useState(false);
+  const [isOtpInvalid, setIsOtpInvalid] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showOtp, setShowOtp] = useState(false);
   const otpRef = useRef<HTMLInputElement>(null);
@@ -73,6 +77,40 @@ function CustomerLogin() {
     } catch {
       toast.error("ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.", {
         id: "otp-request-error",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleVerifyOtp(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isSubmitting) return;
+
+    if (!otpSchema.safeParse(otp).success) {
+      setIsOtpInvalid(true);
+      toast.error("کد تایید شش رقمی را وارد کنید.", { id: "otp-verify-error" });
+      return;
+    }
+
+    setIsOtpInvalid(false);
+    setIsSubmitting(true);
+    try {
+      const response = await verifyOtp(phone, otp);
+      if (!response.ok) {
+        if (response.status === 400) setIsOtpInvalid(true);
+        toast.error(
+          response.status === 400
+            ? "کد تایید نامعتبر یا منقضی شده است."
+            : "تایید کد ناموفق بود. لطفاً دوباره تلاش کنید.",
+          { id: "otp-verify-error" },
+        );
+        return;
+      }
+      navigate("/", { replace: true });
+    } catch {
+      toast.error("ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.", {
+        id: "otp-verify-error",
       });
     } finally {
       setIsSubmitting(false);
@@ -178,10 +216,12 @@ function CustomerLogin() {
                   )}
                 </Button>
               </form>
-              <div
+              <form
                 className={`col-start-1 row-start-1 transition-opacity duration-500 motion-reduce:transition-none ${showOtp ? "opacity-100 motion-safe:delay-500" : "pointer-events-none opacity-0"}`}
+                onSubmit={handleVerifyOtp}
                 inert={!showOtp}
                 aria-hidden={!showOtp}
+                noValidate
               >
                 <Label
                   htmlFor="customer-otp"
@@ -197,23 +237,33 @@ function CustomerLogin() {
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   value={otp}
-                  onChange={(event) =>
+                  onChange={(event) => {
                     setOtp(
                       event.target.value.replace(/[^0-9]/g, "").slice(0, 6),
-                    )
-                  }
+                    );
+                    setIsOtpInvalid(false);
+                  }}
+                  disabled={isSubmitting}
+                  aria-invalid={isOtpInvalid}
+                  required
                   dir="ltr"
                   placeholder="000000"
                   className="mt-3 h-15 rounded-2xl border-input bg-muted/50 px-4 text-left font-[Arial,sans-serif] text-base tracking-[0.08em] text-foreground placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-ring/30 dark:bg-muted/50"
                 />
                 <Button
-                  type="button"
+                  type="submit"
+                  disabled={isSubmitting}
+                  aria-busy={isSubmitting}
                   className="mt-5 h-15 w-full rounded-2xl bg-primary text-sm font-bold text-primary-foreground shadow-lg transition-all hover:-translate-y-0.5 hover:bg-primary/90"
                 >
                   تایید و ورود
-                  <ArrowLeft className="mr-2 size-4" aria-hidden="true" />
+                  {isSubmitting ? (
+                    <Spinner className="mr-2" aria-hidden="true" />
+                  ) : (
+                    <ArrowLeft className="mr-2 size-4" aria-hidden="true" />
+                  )}
                 </Button>
-              </div>
+              </form>
             </div>
             <div className="mt-8 flex items-center justify-center gap-2 text-xs text-muted-foreground">
               <LockKeyhole className="size-3.5" aria-hidden="true" />

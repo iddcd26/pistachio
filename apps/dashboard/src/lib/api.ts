@@ -210,6 +210,17 @@ export async function requestOtp(phoneNumber: string) {
   return { ok: response.ok, status: response.status };
 }
 
+export async function verifyOtp(phoneNumber: string, code: string) {
+  const response = await fetch(`${apiUrl}/auth/verify-otp`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phoneNumber, code }),
+  });
+
+  return { ok: response.ok, status: response.status };
+}
+
 export async function login(phoneNumber: string, password: string) {
   const response = await fetch(`${apiUrl}/auth/login`, {
     method: "POST",
