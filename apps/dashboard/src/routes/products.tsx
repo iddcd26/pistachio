@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import { ProductCard } from "@/components/product-card";
 import type { Product } from "@/lib/types";
 import { useLoaderData } from "react-router";
 
@@ -13,27 +13,7 @@ function Products() {
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {products.map((product) => (
-            <li key={product.id} className="min-w-0 rounded-lg border p-4">
-              <h2 className="wrap-break-word font-semibold">{product.title}</h2>
-              <dl className="mt-3 space-y-2 text-sm">
-                <div className="flex justify-between gap-2">
-                  <dt>قیمت</dt>
-                  <dd>{product.price.toLocaleString("fa-IR")}</dd>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <dt>وضعیت موجودی</dt>
-                  <dd>{product.inStock ? "موجود" : "ناموجود"}</dd>
-                </div>
-              </dl>
-              <Button
-                type="button"
-                variant="outline"
-                className="mt-4 w-full"
-                aria-label={`ویرایش ${product.title}`}
-              >
-                ویرایش
-              </Button>
-            </li>
+            <ProductCard key={product.id} product={product} />
           ))}
         </ul>
       )}

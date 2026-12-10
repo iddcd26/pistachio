@@ -56,6 +56,17 @@ export async function getProducts(signal?: AbortSignal) {
   return { ok: true as const, products };
 }
 
+export async function updateProductInStock(id: number, inStock: boolean) {
+  const response = await fetch(`${apiUrl}/products/${id}/in-stock`, {
+    method: "PATCH",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ inStock }),
+  });
+
+  return { ok: response.ok, status: response.status };
+}
+
 export async function login(phoneNumber: string, password: string) {
   const response = await fetch(`${apiUrl}/auth/login`, {
     method: "POST",
