@@ -97,6 +97,16 @@ authRouter.post(
   }),
   async (c) => {
     const { phoneNumber } = c.req.valid("json");
+    const [admin] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.phoneNumber, phoneNumber), eq(users.role, "admin")))
+      .limit(1);
+
+    if (admin) {
+      return c.json({ error: "OTP is not available for admins" }, 403);
+    }
+
     const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
     const now = Math.floor(Date.now() / 1000);
     const challenge = {
