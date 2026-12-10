@@ -1,5 +1,6 @@
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
+import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import authRouter from "./routes/auth.js";
 import dashboardRouter from "./routes/dashboard.js";
@@ -7,6 +8,9 @@ import productsRouter from "./routes/products.js";
 import wholesaleProductsRouter from "./routes/wholesale-products.js";
 
 const app = new Hono();
+const allowedOrigins = ["http://localhost:5173"];
+
+app.use("/*", cors({ origin: allowedOrigins, credentials: true }));
 
 app.use(
   "/*",

@@ -8,7 +8,10 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Spinner } from "@/components/ui/spinner";
+import { login } from "@/lib/api";
 import { useState, type SubmitEvent } from "react";
+import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import * as z from "zod";
 
@@ -20,9 +23,13 @@ const loginSchema = z.object({
 function AdminLogin() {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const navigate = useNavigate();
 
-  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
+  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isSubmitting) return;
+
     const result = loginSchema.safeParse({ phone, password });
 
     if (!result.success) {
@@ -30,7 +37,33 @@ function AdminLogin() {
       return;
     }
 
-    console.log("Admin login submitted", { phone: result.data.phone });
+    setIsSubmitting(true);
+    try {
+      const response = await login(result.data.phone, result.data.password);
+
+      if (!response.ok) {
+        toast.error(
+          response.status === 401
+            ? "شماره موبایل یا رمز عبور نادرست است."
+            : "ورود ناموفق بود. لطفاً دوباره تلاش کنید.",
+          { id: "login-error" },
+        );
+        return;
+      }
+
+      if (response.user.role !== "admin") {
+        toast.error("این حساب دسترسی مدیریت ندارد.", { id: "login-error" });
+        return;
+      }
+
+      navigate("/admin");
+    } catch {
+      toast.error("ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.", {
+        id: "login-error",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -73,8 +106,16 @@ function AdminLogin() {
                 className="h-10"
               />
             </div>
-            <Button type="submit" className="h-10 w-full">
+            <Button
+              type="submit"
+              className="h-10 w-full"
+              disabled={isSubmitting}
+              aria-busy={isSubmitting}
+            >
               ورود
+              {isSubmitting && (
+                <Spinner data-icon="inline-end" aria-hidden="true" />
+              )}
             </Button>
           </CardContent>
         </form>

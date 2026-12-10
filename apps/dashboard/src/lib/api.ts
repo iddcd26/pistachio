@@ -1,0 +1,21 @@
+import * as z from "zod";
+
+const apiUrl = (
+  import.meta.env.VITE_API_URL || "http://localhost:3000"
+).replace(/\/$/, "");
+
+export async function login(phoneNumber: string, password: string) {
+  const response = await fetch(`${apiUrl}/auth/login`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phoneNumber, password }),
+  });
+
+  if (!response.ok) {
+    return { ok: false as const, status: response.status };
+  }
+
+  const user = z.object({ role: z.string() }).parse(await response.json());
+  return { ok: true as const, user };
+}

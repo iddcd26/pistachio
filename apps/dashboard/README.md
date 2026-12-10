@@ -1,5 +1,8 @@
 # Dashboard
 
+Set `VITE_API_URL` to the API origin when building or running the dashboard. It
+defaults to `http://localhost:3000`.
+
 ## Scripts
 
 Run from `apps/dashboard`:
