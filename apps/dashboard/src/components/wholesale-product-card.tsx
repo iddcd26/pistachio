@@ -1,4 +1,13 @@
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { WholesaleProductForm } from "@/components/wholesale-product-form";
 import { apiUrl } from "@/lib/api";
 import type { WholesaleProduct } from "@/lib/types";
 
@@ -38,9 +47,31 @@ export function WholesaleProductCard({
         </div>
       </dl>
       <div className="mt-auto pt-4">
-        <Button type="button" className="w-full">
-          مشاهده جزئیات
-        </Button>
+        <Dialog>
+          <DialogTrigger
+            render={
+              <Button
+                type="button"
+                className="w-full"
+                aria-label={`ویرایش ${product.title}`}
+              />
+            }
+          >
+            ویرایش محصول
+          </DialogTrigger>
+          <DialogContent
+            dir="rtl"
+            className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg"
+          >
+            <DialogHeader className="pe-8">
+              <DialogTitle>ویرایش محصول عمده</DialogTitle>
+              <DialogDescription>
+                اطلاعات محصول عمده را ویرایش کنید.
+              </DialogDescription>
+            </DialogHeader>
+            <WholesaleProductForm product={product} />
+          </DialogContent>
+        </Dialog>
       </div>
     </li>
   );

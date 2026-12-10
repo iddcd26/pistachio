@@ -3,7 +3,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { apiUrl, createWholesaleProduct } from "@/lib/api";
+import {
+  apiUrl,
+  createWholesaleProduct,
+  updateWholesaleProduct,
+} from "@/lib/api";
 import type { WholesaleProduct } from "@/lib/types";
 import { useId, useRef, useState, type SubmitEvent } from "react";
 import { useRevalidator } from "react-router";
@@ -28,7 +32,7 @@ export function WholesaleProductForm({ product }: WholesaleProductFormProps) {
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (product || isSubmitting.current || !isPriceValid) return;
+    if (isSubmitting.current || !isPriceValid) return;
 
     if (!title.trim() || !description.trim()) {
       toast.error("عنوان و توضیحات محصول را وارد کنید.");
@@ -60,25 +64,35 @@ export function WholesaleProductForm({ product }: WholesaleProductFormProps) {
     isSubmitting.current = true;
     setIsPending(true);
     try {
-      const response = await createWholesaleProduct(body);
+      const response = product
+        ? await updateWholesaleProduct(product.id, body)
+        : await createWholesaleProduct(body);
       if (!response.ok) {
         toast.error(
           response.status === 401
             ? "نشست شما منقضی شده است. لطفاً دوباره وارد شوید."
             : response.status === 403
-              ? "شما دسترسی ایجاد محصول را ندارید."
-              : "ایجاد محصول ناموفق بود. لطفاً دوباره تلاش کنید.",
+              ? product
+                ? "شما دسترسی ویرایش محصول را ندارید."
+                : "شما دسترسی ایجاد محصول را ندارید."
+              : response.status === 404 && product
+                ? "محصول مورد نظر یافت نشد."
+                : product
+                  ? "ویرایش محصول ناموفق بود. لطفاً دوباره تلاش کنید."
+                  : "ایجاد محصول ناموفق بود. لطفاً دوباره تلاش کنید.",
         );
         return;
       }
 
-      setTitle("");
-      setDescription("");
-      setPrice("");
-      setAmount("");
+      if (!product) {
+        setTitle("");
+        setDescription("");
+        setPrice("");
+        setAmount("");
+      }
       setImage(null);
       if (imageInputRef.current) imageInputRef.current.value = "";
-      toast.success("محصول عمده ایجاد شد.");
+      toast.success(product ? "محصول عمده ویرایش شد." : "محصول عمده ایجاد شد.");
       await revalidator.revalidate();
     } catch {
       toast.error("ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.");
@@ -144,6 +158,11 @@ export function WholesaleProductForm({ product }: WholesaleProductFormProps) {
             disabled={isPending}
             required
           />
+          {price !== "" && !isPriceValid && (
+            <p id={`${id}-price-error`} className="text-sm text-destructive">
+              قیمت واردشده بیش از حد بزرگ است.
+            </p>
+          )}
         </div>
         <div className="grid gap-2">
           <Label htmlFor={`${id}-amount`}>مقدار (کیلوگرم)</Label>
@@ -168,7 +187,7 @@ export function WholesaleProductForm({ product }: WholesaleProductFormProps) {
           <img
             src={`${apiUrl}${product.image}`}
             alt={`تصویر فعلی ${product.title}`}
-            className="aspect-video w-full max-w-xs rounded-md bg-muted object-cover"
+            className="aspect-video w-full rounded-md bg-muted object-cover"
           />
         )}
         <Input
@@ -183,13 +202,14 @@ export function WholesaleProductForm({ product }: WholesaleProductFormProps) {
         />
         <p id={`${id}-image-hint`} className="text-sm text-muted-foreground">
           تصویر اختیاری است. فرمت‌های PNG، JPEG یا WebP، حداکثر ۵ مگابایت.
+          {product?.image && " برای حفظ تصویر فعلی، فایلی انتخاب نکنید."}
         </p>
       </div>
 
       <Button
         type="submit"
         className="w-full sm:w-auto sm:justify-self-start"
-        disabled={isPending || !!product || (price !== "" && !isPriceValid)}
+        disabled={isPending || (price !== "" && !isPriceValid)}
       >
         {product ? "ذخیره تغییرات" : "ایجاد محصول"}
         {isPending && <Spinner data-icon="inline-end" aria-hidden="true" />}
