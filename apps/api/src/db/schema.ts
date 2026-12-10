@@ -67,6 +67,8 @@ export const orderItems = sqliteTable("order_items", {
   orderId: integer("order_id")
     .notNull()
     .references(() => orders.id),
+  // Keep the ID even if the product is deleted, so approval can detect it.
+  wholesaleProductId: integer("wholesale_product_id"),
   title: text("title").notNull(),
   unitPrice: integer("unit_price").notNull(),
   quantity: integer("quantity").notNull(),

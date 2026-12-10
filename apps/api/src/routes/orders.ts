@@ -1,5 +1,5 @@
 import { zValidator } from "@hono/zod-validator";
-import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
 import { db } from "../db/index.js";
@@ -76,43 +76,81 @@ async function withOrderItems<T extends { id: number }>(rows: T[]) {
 }
 
 async function transitionOrder(id: number, action: "cancel" | "next") {
-  const [order] = await db
-    .update(orders)
-    .set({
-      status:
-        action === "cancel"
-          ? "cancelled"
-          : sql`case when ${orders.status} = 'pending' then 'processing' else 'completed' end`,
-    })
-    .where(
-      and(
-        eq(orders.id, id),
-        action === "cancel"
-          ? eq(orders.status, "pending")
-          : inArray(orders.status, ["pending", "processing"]),
-      ),
-    )
-    .returning();
+  try {
+    return await db.transaction(async (tx) => {
+      const [order] = await tx
+        .update(orders)
+        .set({
+          status:
+            action === "cancel"
+              ? "cancelled"
+              : sql`case when ${orders.status} = 'pending' then 'processing' else 'completed' end`,
+        })
+        .where(
+          and(
+            eq(orders.id, id),
+            action === "cancel"
+              ? eq(orders.status, "pending")
+              : inArray(orders.status, ["pending", "processing"]),
+          ),
+        )
+        .returning();
 
-  if (order) {
-    return { body: order, status: 200 } as const;
+      if (order) {
+        if (action === "next" && order.status === "processing") {
+          const items = await tx
+            .select()
+            .from(orderItems)
+            .where(eq(orderItems.orderId, id));
+          for (const item of items) {
+            if (item.wholesaleProductId === null) continue;
+            const [product] = await tx
+              .update(wholesaleProducts)
+              .set({
+                amount: sql`${wholesaleProducts.amount} - ${item.quantity}`,
+              })
+              .where(
+                and(
+                  eq(wholesaleProducts.id, item.wholesaleProductId),
+                  gte(wholesaleProducts.amount, item.quantity),
+                ),
+              )
+              .returning({ id: wholesaleProducts.id });
+            if (!product) throw new InsufficientWholesaleStockError();
+          }
+        }
+        return { body: order, status: 200 } as const;
+      }
+
+      const [existing] = await tx
+        .select({ id: orders.id })
+        .from(orders)
+        .where(eq(orders.id, id))
+        .limit(1);
+
+      if (!existing) {
+        return { body: { error: "Not Found" }, status: 404 } as const;
+      }
+
+      return {
+        body: { error: "Invalid order status transition" },
+        status: 409,
+      } as const;
+    });
+  } catch (error) {
+    if (error instanceof InsufficientWholesaleStockError) {
+      return {
+        body: {
+          error: "Insufficient wholesale product stock or product not found",
+        },
+        status: 409,
+      } as const;
+    }
+    throw error;
   }
-
-  const [existing] = await db
-    .select({ id: orders.id })
-    .from(orders)
-    .where(eq(orders.id, id))
-    .limit(1);
-
-  if (!existing) {
-    return { body: { error: "Not Found" }, status: 404 } as const;
-  }
-
-  return {
-    body: { error: "Invalid order status transition" },
-    status: 409,
-  } as const;
 }
+
+class InsufficientWholesaleStockError extends Error {}
 
 ordersRouter.post(
   "/orders",
@@ -140,8 +178,12 @@ ordersRouter.post(
         return { body: { error: "Unauthorized" }, status: 401 } as const;
       }
 
-      const items: { title: string; unitPrice: number; quantity: number }[] =
-        [];
+      const items: {
+        title: string;
+        unitPrice: number;
+        quantity: number;
+        wholesaleProductId?: number;
+      }[] = [];
       for (const requested of requestedProducts) {
         const [product] = await tx
           .select()
@@ -186,6 +228,7 @@ ordersRouter.post(
           title: product.title,
           unitPrice: product.price,
           quantity: requested.amount,
+          wholesaleProductId: product.id,
         });
       }
 
