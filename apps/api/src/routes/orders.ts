@@ -3,7 +3,13 @@ import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
 import { db } from "../db/index.js";
-import { orderItems, orders, users } from "../db/schema.js";
+import {
+  orderItems,
+  orders,
+  products,
+  users,
+  wholesaleProducts,
+} from "../db/schema.js";
 import {
   adminOnly,
   customerOnly,
@@ -23,6 +29,25 @@ const paginationQuery = z
     limit: positiveIntegerQuery.pipe(z.number().max(100)).default(20),
   })
   .refine(({ page, limit }) => Number.isSafeInteger((page - 1) * limit));
+const requestedItem = z.object({
+  id: z.number().int(),
+  amount: z.number().int().positive(),
+});
+const createOrderBody = z
+  .object({
+    note: z.string().trim().default(""),
+    products: z.array(requestedItem).default([]),
+    wholesaleProducts: z
+      .array(requestedItem.extend({ id: z.number().int().positive() }))
+      .default([]),
+  })
+  .refine(
+    ({ products, wholesaleProducts }) =>
+      products.length + wholesaleProducts.length > 0 &&
+      new Set(products.map((item) => item.id)).size === products.length &&
+      new Set(wholesaleProducts.map((item) => item.id)).size ===
+        wholesaleProducts.length,
+  );
 
 async function withOrderItems<T extends { id: number }>(rows: T[]) {
   const items = rows.length
@@ -88,6 +113,96 @@ async function transitionOrder(id: number, action: "cancel" | "next") {
     status: 409,
   } as const;
 }
+
+ordersRouter.post(
+  "/orders",
+  customerOnly,
+  zValidator("json", createOrderBody, (result, c) => {
+    if (!result.success) {
+      return c.json({ error: "Invalid order input" }, 400);
+    }
+  }),
+  async (c) => {
+    const {
+      note,
+      products: requestedProducts,
+      wholesaleProducts: requestedWholesale,
+    } = c.req.valid("json");
+    const customerId = Number(c.get("session").sub);
+
+    const result = await db.transaction(async (tx) => {
+      const [customer] = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(and(eq(users.id, customerId), eq(users.role, "customer")))
+        .limit(1);
+      if (!customer) {
+        return { body: { error: "Unauthorized" }, status: 401 } as const;
+      }
+
+      const items: { title: string; unitPrice: number; quantity: number }[] =
+        [];
+      for (const requested of requestedProducts) {
+        const [product] = await tx
+          .select()
+          .from(products)
+          .where(eq(products.id, requested.id))
+          .limit(1);
+        if (!product) {
+          return { body: { error: "Product not found" }, status: 404 } as const;
+        }
+        if (!product.inStock) {
+          return {
+            body: { error: "Product out of stock" },
+            status: 409,
+          } as const;
+        }
+        items.push({
+          title: product.title,
+          unitPrice: product.price,
+          quantity: requested.amount,
+        });
+      }
+
+      for (const requested of requestedWholesale) {
+        const [product] = await tx
+          .select()
+          .from(wholesaleProducts)
+          .where(eq(wholesaleProducts.id, requested.id))
+          .limit(1);
+        if (!product) {
+          return {
+            body: { error: "Wholesale product not found" },
+            status: 404,
+          } as const;
+        }
+        if (product.amount < requested.amount) {
+          return {
+            body: { error: "Insufficient wholesale product stock" },
+            status: 409,
+          } as const;
+        }
+        items.push({
+          title: product.title,
+          unitPrice: product.price,
+          quantity: requested.amount,
+        });
+      }
+
+      const [order] = await tx
+        .insert(orders)
+        .values({ customerId, note })
+        .returning();
+      const createdItems = await tx
+        .insert(orderItems)
+        .values(items.map((item) => ({ ...item, orderId: order.id })))
+        .returning();
+      return { body: { ...order, items: createdItems }, status: 201 } as const;
+    });
+
+    return c.json(result.body, result.status);
+  },
+);
 
 ordersRouter.get(
   "/orders",
