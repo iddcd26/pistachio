@@ -9,7 +9,12 @@ type AdminStats = Extract<
 
 function Admin() {
   const stats = useLoaderData<AdminStats>();
-  const cards = [{ label: "تعداد مدیران", value: stats.adminCount }];
+  const cards = [
+    { label: "تعداد مدیران", value: stats.adminCount },
+    { label: "تعداد مشتریان", value: stats.customerCount },
+    { label: "تعداد سفارش‌ها", value: stats.orderCount },
+    { label: "سفارش‌های در انتظار بررسی", value: stats.pendingOrderCount },
+  ];
 
   return (
     <main className="flex flex-1 flex-col gap-6 p-4 pt-0">

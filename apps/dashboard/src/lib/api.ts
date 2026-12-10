@@ -59,7 +59,12 @@ export async function getAdminStats(signal?: AbortSignal) {
   }
 
   const stats = z
-    .object({ adminCount: z.number() })
+    .object({
+      adminCount: z.number(),
+      customerCount: z.number(),
+      orderCount: z.number(),
+      pendingOrderCount: z.number(),
+    })
     .parse(await response.json());
   return { ok: true as const, stats };
 }
