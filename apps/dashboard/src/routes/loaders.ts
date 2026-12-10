@@ -7,18 +7,33 @@ import {
 } from "@/lib/api";
 import { redirect, replace, type LoaderFunctionArgs } from "react-router";
 
+export async function customerLoader({ request }: LoaderFunctionArgs) {
+  const response = await getCurrentUser(request.signal);
+
+  if (!response.ok) {
+    if (response.status === 401 || response.status === 403)
+      return redirect("/login");
+    throw new Response("Unable to verify session", { status: 503 });
+  }
+
+  if (response.user.role !== "customer") {
+    return redirect("/login");
+  }
+
+  return null;
+}
+
 export async function adminLoader({ request }: LoaderFunctionArgs) {
   const response = await getCurrentUser(request.signal);
 
   if (!response.ok) {
-    if (response.status === 401) return redirect("/admin/login");
-    if (response.status === 403)
-      throw new Response("Forbidden", { status: 403 });
+    if (response.status === 401 || response.status === 403)
+      return redirect("/admin/login");
     throw new Response("Unable to verify session", { status: 503 });
   }
 
   if (response.user.role !== "admin") {
-    throw new Response("Forbidden", { status: 403 });
+    return redirect("/admin/login");
   }
 
   return null;
@@ -35,10 +50,8 @@ export async function adminStatsLoader({ request }: LoaderFunctionArgs) {
   }
 
   if (!response.ok) {
-    if (response.status === 401) return redirect("/admin/login");
-    if (response.status === 403) {
-      throw new Response("Forbidden", { status: 403 });
-    }
+    if (response.status === 401 || response.status === 403)
+      return redirect("/admin/login");
     throw new Response("Unable to load statistics", { status: 503 });
   }
 
@@ -56,10 +69,8 @@ export async function productsLoader({ request }: LoaderFunctionArgs) {
   }
 
   if (!response.ok) {
-    if (response.status === 401) return redirect("/admin/login");
-    if (response.status === 403) {
-      throw new Response("Forbidden", { status: 403 });
-    }
+    if (response.status === 401 || response.status === 403)
+      return redirect("/admin/login");
     throw new Response("Unable to load products", { status: 503 });
   }
 
@@ -99,10 +110,8 @@ export async function wholesaleProductsLoader({ request }: LoaderFunctionArgs) {
   }
 
   if (!response.ok) {
-    if (response.status === 401) return redirect("/admin/login");
-    if (response.status === 403) {
-      throw new Response("Forbidden", { status: 403 });
-    }
+    if (response.status === 401 || response.status === 403)
+      return redirect("/admin/login");
     throw new Response("Unable to load wholesale products", { status: 503 });
   }
 
@@ -145,10 +154,8 @@ export async function ordersLoader({ request }: LoaderFunctionArgs) {
   }
 
   if (!response.ok) {
-    if (response.status === 401) return redirect("/admin/login");
-    if (response.status === 403) {
-      throw new Response("Forbidden", { status: 403 });
-    }
+    if (response.status === 401 || response.status === 403)
+      return redirect("/admin/login");
     throw new Response("Unable to load orders", { status: 503 });
   }
 

@@ -14,6 +14,7 @@ import Home from "@/routes/home";
 import {
   adminLoader,
   adminStatsLoader,
+  customerLoader,
   notFoundLoader,
   ordersLoader,
   productsLoader,
@@ -37,6 +38,14 @@ export const routes: RouteObject[] = [
     children: [
       {
         path: "/",
+        loader: customerLoader,
+        hydrateFallbackElement: (
+          <main className="space-y-6 p-4" role="status">
+            <span className="sr-only">در حال دریافت اطلاعات</span>
+            <Skeleton className="h-8 w-48" />
+            <Skeleton className="h-28 w-full max-w-sm" />
+          </main>
+        ),
         element: <Home />,
       },
       {
