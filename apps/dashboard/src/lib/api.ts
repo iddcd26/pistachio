@@ -1,7 +1,7 @@
-import type { Product } from "@/lib/types";
+import type { Product, WholesaleProduct } from "@/lib/types";
 import * as z from "zod";
 
-const apiUrl = (
+export const apiUrl = (
   import.meta.env.VITE_API_URL || "http://localhost:3000"
 ).replace(/\/$/, "");
 
@@ -11,6 +11,16 @@ const productSchema = z.object({
   price: z.number(),
   inStock: z.boolean(),
 }) satisfies z.ZodType<Product>;
+
+const wholesaleProductSchema = z.object({
+  id: z.number(),
+  title: z.string(),
+  description: z.string(),
+  price: z.number(),
+  amount: z.number(),
+  image: z.string().nullable(),
+  createdAt: z.string(),
+}) satisfies z.ZodType<WholesaleProduct>;
 
 export async function getCurrentUser(signal?: AbortSignal) {
   const response = await fetch(`${apiUrl}/auth/me`, {
@@ -54,6 +64,33 @@ export async function getProducts(signal?: AbortSignal) {
 
   const products = z.array(productSchema).parse(await response.json());
   return { ok: true as const, products };
+}
+
+export async function getWholesaleProducts(signal?: AbortSignal) {
+  const products: WholesaleProduct[] = [];
+  const limit = 100;
+  let page = 1;
+
+  while (true) {
+    const response = await fetch(
+      `${apiUrl}/wholesale-products?page=${page}&limit=${limit}`,
+      { credentials: "include", signal },
+    );
+
+    if (!response.ok) {
+      return { ok: false as const, status: response.status };
+    }
+
+    const result = z
+      .object({ items: z.array(wholesaleProductSchema), total: z.number() })
+      .parse(await response.json());
+    products.push(...result.items);
+
+    if (products.length >= result.total || result.items.length === 0) {
+      return { ok: true as const, products };
+    }
+    page++;
+  }
 }
 
 export async function updateProductInStock(id: number, inStock: boolean) {

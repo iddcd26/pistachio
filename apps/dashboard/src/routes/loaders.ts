@@ -1,4 +1,9 @@
-import { getAdminStats, getCurrentUser, getProducts } from "@/lib/api";
+import {
+  getAdminStats,
+  getCurrentUser,
+  getProducts,
+  getWholesaleProducts,
+} from "@/lib/api";
 import { redirect, type LoaderFunctionArgs } from "react-router";
 
 export async function adminLoader({ request }: LoaderFunctionArgs) {
@@ -55,6 +60,27 @@ export async function productsLoader({ request }: LoaderFunctionArgs) {
       throw new Response("Forbidden", { status: 403 });
     }
     throw new Response("Unable to load products", { status: 503 });
+  }
+
+  return response.products;
+}
+
+export async function wholesaleProductsLoader({ request }: LoaderFunctionArgs) {
+  let response: Awaited<ReturnType<typeof getWholesaleProducts>>;
+
+  try {
+    response = await getWholesaleProducts(request.signal);
+  } catch (error) {
+    if (request.signal.aborted) throw error;
+    throw new Response("Unable to load wholesale products", { status: 503 });
+  }
+
+  if (!response.ok) {
+    if (response.status === 401) return redirect("/admin/login");
+    if (response.status === 403) {
+      throw new Response("Forbidden", { status: 403 });
+    }
+    throw new Response("Unable to load wholesale products", { status: 503 });
   }
 
   return response.products;
