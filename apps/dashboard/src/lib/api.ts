@@ -93,6 +93,16 @@ export async function getWholesaleProducts(signal?: AbortSignal) {
   }
 }
 
+export async function createWholesaleProduct(body: FormData) {
+  const response = await fetch(`${apiUrl}/wholesale-products`, {
+    method: "POST",
+    credentials: "include",
+    body,
+  });
+
+  return { ok: response.ok, status: response.status };
+}
+
 export async function updateProductInStock(id: number, inStock: boolean) {
   const response = await fetch(`${apiUrl}/products/${id}/in-stock`, {
     method: "PATCH",

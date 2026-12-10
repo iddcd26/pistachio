@@ -8,7 +8,7 @@ export function WholesaleProductCard({
   product: WholesaleProduct;
 }) {
   return (
-    <li className="min-w-0 rounded-lg border p-4">
+    <li className="flex min-w-0 flex-col rounded-lg border p-4">
       <div className="aspect-video overflow-hidden rounded-md bg-muted">
         {product.image && (
           <img
@@ -37,9 +37,11 @@ export function WholesaleProductCard({
           </dd>
         </div>
       </dl>
-      <Button type="button" className="mt-4 w-full">
-        مشاهده جزئیات
-      </Button>
+      <div className="mt-auto pt-4">
+        <Button type="button" className="w-full">
+          مشاهده جزئیات
+        </Button>
+      </div>
     </li>
   );
 }
