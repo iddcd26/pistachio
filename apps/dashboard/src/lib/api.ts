@@ -4,6 +4,20 @@ const apiUrl = (
   import.meta.env.VITE_API_URL || "http://localhost:3000"
 ).replace(/\/$/, "");
 
+export async function getCurrentUser(signal?: AbortSignal) {
+  const response = await fetch(`${apiUrl}/auth/me`, {
+    credentials: "include",
+    signal,
+  });
+
+  if (!response.ok) {
+    return { ok: false as const, status: response.status };
+  }
+
+  const user = z.object({ role: z.string() }).parse(await response.json());
+  return { ok: true as const, user };
+}
+
 export async function login(phoneNumber: string, password: string) {
   const response = await fetch(`${apiUrl}/auth/login`, {
     method: "POST",
