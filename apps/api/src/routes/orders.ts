@@ -1,9 +1,9 @@
 import { zValidator } from "@hono/zod-validator";
-import { count, desc, eq, sql } from "drizzle-orm";
+import { count, desc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
 import { db } from "../db/index.js";
-import { orders, users } from "../db/schema.js";
+import { orderItems, orders, users } from "../db/schema.js";
 import { adminOnly } from "../middleware/auth.js";
 
 const ordersRouter = new Hono();
@@ -55,7 +55,32 @@ ordersRouter.get(
       .from(orders)
       .innerJoin(users, eq(orders.customerId, users.id));
 
-    return c.json({ items: rows, total });
+    const items = rows.length
+      ? await db
+          .select()
+          .from(orderItems)
+          .where(
+            inArray(
+              orderItems.orderId,
+              rows.map((row) => row.id),
+            ),
+          )
+          .orderBy(orderItems.id)
+      : [];
+    const itemsByOrder = new Map<number, typeof items>();
+    for (const item of items) {
+      const orderItems = itemsByOrder.get(item.orderId) ?? [];
+      orderItems.push(item);
+      itemsByOrder.set(item.orderId, orderItems);
+    }
+
+    return c.json({
+      items: rows.map((row) => ({
+        ...row,
+        items: itemsByOrder.get(row.id) ?? [],
+      })),
+      total,
+    });
   },
 );
 

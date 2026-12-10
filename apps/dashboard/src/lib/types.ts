@@ -25,4 +25,11 @@ export type Order = {
     id: number;
     phoneNumber: string;
   };
+  items: {
+    id: number;
+    orderId: number;
+    title: string;
+    unitPrice: number;
+    quantity: number;
+  }[];
 };

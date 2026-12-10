@@ -32,6 +32,15 @@ const orderSchema = z.object({
     id: z.number(),
     phoneNumber: z.string(),
   }),
+  items: z.array(
+    z.object({
+      id: z.number(),
+      orderId: z.number(),
+      title: z.string(),
+      unitPrice: z.number(),
+      quantity: z.number(),
+    }),
+  ),
 }) satisfies z.ZodType<Order>;
 
 export async function getCurrentUser(signal?: AbortSignal) {
