@@ -1,5 +1,6 @@
 import { AdminSidebar } from "@/components/admin-sidebar";
 import { NavigationProgress } from "@/components/navigation-progress";
+import { NotificationPermissionPrompt } from "@/components/notification-permission";
 import { RouteLoading } from "@/components/route-loading";
 import {
   SidebarInset,
@@ -58,6 +59,7 @@ export const routes: RouteObject[] = [
                 <header className="flex items-center p-4">
                   <SidebarTrigger aria-label="باز و بسته کردن منو" />
                 </header>
+                <NotificationPermissionPrompt />
                 <Outlet />
               </SidebarInset>
             </SidebarProvider>

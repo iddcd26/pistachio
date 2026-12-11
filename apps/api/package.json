@@ -13,7 +13,8 @@
     "db:seed": "tsx src/db/seed.ts",
     "db:studio": "drizzle-kit studio",
     "customer:create": "tsx scripts/create-customer.ts",
-    "order:create": "tsx scripts/create-order.ts"
+    "order:create": "tsx scripts/create-order.ts",
+    "push:generate-keys": "tsx scripts/generate-vapid-keys.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
@@ -23,11 +24,13 @@
     "dotenv": "^18.0.10",
     "drizzle-orm": "^1.0.0-rc.6",
     "hono": "^5.0.0",
+    "web-push": "^4.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@hono/cli": "^1.0.0",
     "@types/node": "^26.6.11",
+    "@types/web-push": "^3.6.4",
     "drizzle-kit": "^1.0.0-rc.6",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"

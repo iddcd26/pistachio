@@ -6,11 +6,20 @@ Copy `.env.example` to `.env` and configure its values:
 cp .env.example .env
 ```
 
-## Admin password
+## Push subscriptions
 
-Authenticated admins can change their own password with `PATCH /auth/password`
-using JSON `{ "currentPassword": "...", "newPassword": "..." }`. The new
-password must be 8–128 characters. Existing sessions remain valid.
+Run `npm run push:generate-keys` from `apps/api` once and add the printed
+`VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` values to `.env`. Keep the private
+key secret and retain the same key pair across restarts and deployments.
+Set `VAPID_SUBJECT` to a contact address such as `mailto:admin@example.com`.
+Apply the updated schema with `npm run db:push` (or your migration workflow),
+then restart the API. The dashboard needs HTTPS or localhost.
+
+After an order is committed, the API sends a push message to subscribed admins.
+Expired subscriptions are removed. Delivery is best-effort: a server restart or
+push service failure can prevent a notification, but cannot undo the order.
+Only supported browser push services (Google, Mozilla, Apple, and Windows) are
+accepted as subscription endpoints.
 
 ## Scripts
 
@@ -24,6 +33,7 @@ Run from `apps/api`:
 - `npm run db:push` — apply the schema directly to the database.
 - `npm run db:seed` — seed the database with initial data.
 - `npm run db:studio` — open Drizzle Studio.
+- `npm run push:generate-keys` — print a new VAPID key pair. Keep it private.
 - `npm run customer:create -- 09123456789` — create an OTP-only customer.
   The command prints the new customer as JSON, or a JSON error and a nonzero
   exit code if the phone number is invalid, already in use, or creation fails.

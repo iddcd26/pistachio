@@ -23,6 +23,18 @@ export const otpChallenges = sqliteTable("otp_challenges", {
   attempts: integer("attempts").notNull().default(0),
 });
 
+export const pushSubscriptions = sqliteTable("push_subscriptions", {
+  endpoint: text("endpoint").primaryKey(),
+  adminId: integer("admin_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  createdAt: integer("created_at", { mode: "timestamp" })
+    .notNull()
+    .default(sql`(unixepoch())`),
+});
+
 export const products = sqliteTable("products", {
   id: integer("id").primaryKey(),
   title: text("title").notNull(),

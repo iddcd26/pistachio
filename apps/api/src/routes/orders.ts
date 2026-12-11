@@ -3,6 +3,7 @@ import { and, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import * as z from "zod";
 import { db } from "../db/index.js";
+import { notifyAdminsOfNewOrder } from "../lib/push-notifications.js";
 import {
   orderItems,
   orders,
@@ -246,6 +247,7 @@ ordersRouter.post(
       return { body: { ...order, items: createdItems }, status: 201 } as const;
     });
 
+    if (result.status === 201) void notifyAdminsOfNewOrder(result.body.id);
     return c.json(result.body, result.status);
   },
 );

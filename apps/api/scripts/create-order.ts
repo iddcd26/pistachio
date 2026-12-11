@@ -67,6 +67,14 @@ async function main() {
       return { ...order, items: createdItems };
     });
 
+    try {
+      const { notifyAdminsOfNewOrder } = await import(
+        "../src/lib/push-notifications.js"
+      );
+      await notifyAdminsOfNewOrder(result.id);
+    } catch {
+      console.error("Failed to process order push notifications");
+    }
     console.log(JSON.stringify(result));
   } finally {
     db.$client.close();

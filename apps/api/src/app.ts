@@ -6,6 +6,7 @@ import authRouter from "./routes/auth.js";
 import dashboardRouter from "./routes/dashboard.js";
 import ordersRouter from "./routes/orders.js";
 import productsRouter from "./routes/products.js";
+import pushRouter from "./routes/push.js";
 import wholesaleProductsRouter from "./routes/wholesale-products.js";
 
 const app = new Hono();
@@ -29,6 +30,7 @@ app.route("/auth", authRouter);
 app.route("/dashboard", dashboardRouter);
 app.route("/", ordersRouter);
 app.route("/products", productsRouter);
+app.route("/push", pushRouter);
 app.route("/wholesale-products", wholesaleProductsRouter);
 
 app.notFound((c) => c.json({ error: "Not Found" }, 404));
