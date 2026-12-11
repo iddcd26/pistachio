@@ -128,12 +128,18 @@ export async function getWholesaleProducts(
 export async function getOrders(
   page: number,
   limit: number,
+  orderId?: number,
   signal?: AbortSignal,
 ) {
-  const response = await fetch(
-    `${apiUrl}/admin/orders?page=${page}&limit=${limit}`,
-    { credentials: "include", signal },
-  );
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+  if (orderId !== undefined) params.set("orderId", String(orderId));
+  const response = await fetch(`${apiUrl}/admin/orders?${params}`, {
+    credentials: "include",
+    signal,
+  });
 
   if (!response.ok) {
     return { ok: false as const, status: response.status };

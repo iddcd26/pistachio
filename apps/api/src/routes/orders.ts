@@ -29,6 +29,9 @@ const paginationQuery = z
     limit: positiveIntegerQuery.pipe(z.number().max(100)).default(20),
   })
   .refine(({ page, limit }) => Number.isSafeInteger((page - 1) * limit));
+const adminOrdersQuery = paginationQuery.safeExtend({
+  orderId: positiveIntegerQuery.optional(),
+});
 const requestedItem = z.object({
   id: z.number().int(),
   amount: z.number().int().positive(),
@@ -277,13 +280,15 @@ ordersRouter.get(
 ordersRouter.get(
   "/admin/orders",
   adminOnly,
-  zValidator("query", paginationQuery, (result, c) => {
+  zValidator("query", adminOrdersQuery, (result, c) => {
     if (!result.success) {
-      return c.json({ error: "Invalid pagination" }, 400);
+      return c.json({ error: "Invalid order search or pagination" }, 400);
     }
   }),
   async (c) => {
-    const { page, limit } = c.req.valid("query");
+    const { page, limit, orderId } = c.req.valid("query");
+    const orderFilter =
+      orderId === undefined ? undefined : eq(orders.id, orderId);
     const rows = await db
       .select({
         id: orders.id,
@@ -299,6 +304,7 @@ ordersRouter.get(
       })
       .from(orders)
       .innerJoin(users, eq(orders.customerId, users.id))
+      .where(orderFilter)
       .orderBy(
         sql`case when ${orders.status} = 'pending' then 0 else 1 end`,
         desc(orders.createdAt),
@@ -309,7 +315,8 @@ ordersRouter.get(
     const [{ total }] = await db
       .select({ total: count() })
       .from(orders)
-      .innerJoin(users, eq(orders.customerId, users.id));
+      .innerJoin(users, eq(orders.customerId, users.id))
+      .where(orderFilter);
 
     return c.json({
       items: await withOrderItems(rows),

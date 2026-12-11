@@ -171,6 +171,8 @@ export async function ordersLoader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url);
   const pageParam = url.searchParams.get("page");
   const page = pageParam === null ? 1 : Number(pageParam);
+  const orderIdParam = url.searchParams.get("orderId");
+  const orderId = orderIdParam === null ? undefined : Number(orderIdParam);
 
   function redirectToPage(target: number) {
     if (target === 1) {
@@ -189,10 +191,19 @@ export async function ordersLoader({ request }: LoaderFunctionArgs) {
     return redirectToPage(1);
   }
 
+  if (
+    orderIdParam !== null &&
+    (!/^[1-9]\d*$/.test(orderIdParam) || !Number.isSafeInteger(orderId))
+  ) {
+    url.searchParams.delete("orderId");
+    url.searchParams.delete("page");
+    return replace(`${url.pathname}${url.search}${url.hash}`);
+  }
+
   let response: Awaited<ReturnType<typeof getOrders>>;
 
   try {
-    response = await getOrders(page, limit, request.signal);
+    response = await getOrders(page, limit, orderId, request.signal);
   } catch (error) {
     if (request.signal.aborted) throw error;
     throw new Response("Unable to load orders", { status: 503 });
@@ -207,7 +218,7 @@ export async function ordersLoader({ request }: LoaderFunctionArgs) {
   const totalPages = Math.max(1, Math.ceil(response.total / limit));
   if (page > totalPages) return redirectToPage(totalPages);
 
-  return { orders: response.items, page, totalPages };
+  return { orders: response.items, page, totalPages, orderId };
 }
 
 export function notFoundLoader() {
