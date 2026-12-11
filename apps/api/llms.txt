@@ -1,0 +1,650 @@
+# Pistachio API
+
+> REST API for the Pistachio shop: OTP and password authentication, retail and wholesale products, customer orders, admin order processing, dashboard statistics, image uploads, and web push notifications.
+
+Base URL (development): `http://localhost:3000`
+
+All endpoints are mounted directly on the base URL. This document is also served at `GET /llms.txt`.
+
+## Conventions
+
+- Requests and responses use JSON unless noted otherwise. Send `Content-Type: application/json` for JSON bodies and `multipart/form-data` for wholesale product uploads.
+- Errors are JSON objects of the form `{ "error": "message" }`.
+- Authentication uses an HttpOnly `session` cookie containing an HS256 JWT. The cookie is set on login/OTP verification, expires after 30 days, uses `SameSite=Lax`, and is `Secure` when `NODE_ENV=production`. Browser clients must send credentials (for example `fetch(url, { credentials: "include" })`).
+- Access is role-based: `admin` or `customer`. Missing or invalid sessions return `401`; a valid session with the wrong role returns `403`.
+- CORS allows `http://localhost:5173` and `https://dashboard.pistachio.bghub.ir` with credentials.
+- Timestamps are ISO 8601 strings in JSON.
+- Pagination uses `page` (positive integer, default `1`) and `limit` (positive integer, default `20`, maximum `100`). Responses are `{ "items": [...], "total": <number> }`.
+- Unknown routes return `404` with `{ "error": "Not Found" }`; unexpected failures return `500` with `{ "error": "Internal Server Error" }`.
+
+## Authentication
+
+The `session` cookie holds a JWT with these claims:
+
+```json
+{
+  "sub": "1",
+  "role": "customer",
+  "iat": 1760000000,
+  "exp": 1762592000
+}
+```
+
+- `sub` is the user ID as a decimal string.
+- `role` is `admin` or `customer`.
+- `exp` is a Unix timestamp in seconds.
+
+### POST /auth/request-otp
+
+Request a one-time password for a customer phone number. Public.
+
+Request body:
+
+```json
+{ "phoneNumber": "09123456789" }
+```
+
+- `phoneNumber`: required, must match `^09\d{9}$` (11 digits starting with `09`).
+- Admin phone numbers are rejected.
+- Requests are limited to one per phone number every 60 seconds.
+- Codes expire after 5 minutes and allow at most 5 verification attempts.
+- Outside production, the response includes the generated `code` to simplify testing.
+
+Responses:
+
+- `200` `{ "success": true }` in production.
+- `200` `{ "success": true, "code": "123456" }` when `NODE_ENV !== "production"`.
+- `400` `{ "error": "Invalid OTP request input" }`.
+- `403` `{ "error": "OTP is not available for admins" }`.
+- `429` `{ "error": "Please wait before requesting another code" }`.
+
+Example:
+
+```sh
+curl -i -X POST http://localhost:3000/auth/request-otp \
+  -H 'Content-Type: application/json' \
+  -d '{"phoneNumber":"09123456789"}'
+```
+
+### POST /auth/verify-otp
+
+Verify an OTP and start a customer session. Creates the customer account on first successful verification. Public.
+
+Request body:
+
+```json
+{ "phoneNumber": "09123456789", "code": "123456" }
+```
+
+- `phoneNumber`: required, must match `^09\d{9}$`.
+- `code`: required, exactly 6 digits.
+
+Responses:
+
+- `200` with the user plus a `Set-Cookie: session=...` header:
+
+```json
+{ "id": 1, "phoneNumber": "09123456789", "role": "customer" }
+```
+
+- `400` `{ "error": "Invalid OTP verification input" }` for malformed input.
+- `400` `{ "error": "Invalid or expired OTP" }` for a wrong, expired, or over-attempted code. Admin accounts cannot use OTP login.
+- Failed attempts increment a per-challenge counter until the 5-attempt limit.
+
+### POST /auth/login
+
+Log in with a phone number and password. Public; used by admin accounts, but any user with a password hash can log in.
+
+Request body:
+
+```json
+{ "phoneNumber": "09012801843", "password": "secret" }
+```
+
+- `phoneNumber`: required, non-empty string.
+- `password`: required, non-empty string.
+
+Responses:
+
+- `200` with the user and a `Set-Cookie: session=...` header:
+
+```json
+{ "id": 1, "phoneNumber": "09012801843", "role": "admin" }
+```
+
+- `400` `{ "error": "Invalid login input" }`.
+- `401` `{ "error": "Invalid credentials" }` for an unknown user or wrong password.
+
+Example:
+
+```sh
+curl -i -X POST http://localhost:3000/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"phoneNumber":"09012801843","password":"admin"}'
+```
+
+### GET /auth/me
+
+Return the current session user. Requires any authenticated role.
+
+Response `200`:
+
+```json
+{ "id": 1, "phoneNumber": "09123456789", "role": "customer" }
+```
+
+- `401` `{ "error": "Unauthorized" }` when the session is missing, invalid, or the user no longer exists.
+
+### POST /auth/logout
+
+Clear the session cookie. Requires any authenticated role.
+
+Response `200`:
+
+```json
+{ "success": true }
+```
+
+- `401` `{ "error": "Unauthorized" }` without a valid session.
+
+### PATCH /auth/password
+
+Change the admin password. Requires the `admin` role.
+
+Request body:
+
+```json
+{ "currentPassword": "old-secret", "newPassword": "new-secret" }
+```
+
+- `currentPassword`: required, non-empty.
+- `newPassword`: required, 8 to 128 characters.
+
+Responses:
+
+- `200` `{ "success": true }`.
+- `400` `{ "error": "Invalid password input" }`.
+- `401` `{ "error": "Invalid current password" }`.
+
+## Retail products
+
+Products are predefined catalog entries. Only price and stock status can be changed through the API.
+
+### GET /products
+
+List every retail product. Public.
+
+Response `200`: array of products.
+
+```json
+[
+  { "id": 1, "title": "پسته فندقی", "price": 1000000, "inStock": true }
+]
+```
+
+Product fields:
+
+- `id`: integer primary key.
+- `title`: string.
+- `price`: integer.
+- `inStock`: boolean.
+
+### GET /products/:id
+
+Return one retail product. Public.
+
+Path parameters:
+
+- `id`: integer (digits, optionally leading `-`).
+
+Responses:
+
+- `200` product object.
+- `400` `{ "error": "Invalid product ID" }`.
+- `404` `{ "error": "Not Found" }`.
+
+### PATCH /products/:id/price
+
+Update a product price. Requires the `admin` role.
+
+Request body:
+
+```json
+{ "price": 1500000 }
+```
+
+- `price`: required, nonnegative integer.
+
+Responses:
+
+- `200` updated product object.
+- `400` `{ "error": "Invalid product ID" }` or `{ "error": "Invalid price" }`.
+- `404` `{ "error": "Not Found" }`.
+
+### PATCH /products/:id/in-stock
+
+Update product availability. Requires the `admin` role.
+
+Request body:
+
+```json
+{ "inStock": false }
+```
+
+- `inStock`: required boolean.
+
+Responses:
+
+- `200` updated product object.
+- `400` `{ "error": "Invalid product ID" }` or `{ "error": "Invalid stock status" }`.
+- `404` `{ "error": "Not Found" }`.
+
+## Wholesale products
+
+Wholesale products are admin-managed and support a public image. Creating and updating them uses `multipart/form-data`.
+
+Wholesale product fields:
+
+- `id`: integer primary key.
+- `title`: string.
+- `description`: string.
+- `price`: nonnegative integer.
+- `amount`: nonnegative integer stock quantity.
+- `image`: image URL path such as `/wholesale-products/<uuid>.jpg`, or `null`.
+- `createdAt`: ISO timestamp.
+
+### GET /wholesale-products
+
+List wholesale products, newest first. Public.
+
+Query parameters:
+
+- `page`: positive integer, default `1`.
+- `limit`: positive integer, default `20`, maximum `100`.
+
+Response `200`:
+
+```json
+{
+  "items": [
+    {
+      "id": 1,
+      "title": "پسته فندقی",
+      "description": "درجه یک",
+      "price": 1000000,
+      "amount": 50,
+      "image": "/wholesale-products/5695c40b-65ed-43fb-b1ec-a17afa56d0c6.jpg",
+      "createdAt": "2026-01-01T00:00:00.000Z"
+    }
+  ],
+  "total": 1
+}
+```
+
+- `400` `{ "error": "Invalid pagination" }`.
+
+### GET /wholesale-products/:id
+
+Return one wholesale product. Public.
+
+Path parameters:
+
+- `id`: positive integer.
+
+Responses:
+
+- `200` wholesale product object.
+- `400` `{ "error": "Invalid product ID" }`.
+- `404` `{ "error": "Not Found" }`.
+
+### POST /wholesale-products
+
+Create a wholesale product. Requires the `admin` role. Content type: `multipart/form-data`.
+
+Form fields:
+
+- `title`: required, non-empty after trimming.
+- `description`: required, non-empty after trimming.
+- `price`: required, nonnegative integer sent as a digit string.
+- `amount`: required, nonnegative integer sent as a digit string.
+- `image`: optional file; one of `image/png`, `image/jpeg`, or `image/webp`, maximum 5 MB.
+
+Behavior:
+
+- The image is stored under `storage/wholesale-products/` with a UUID filename and exposed at `/wholesale-products/<uuid>.<ext>`.
+- The uploaded file is removed if the database insert fails.
+
+Responses:
+
+- `201` created wholesale product object.
+- `400` `{ "error": "Invalid wholesale product input" }`.
+
+Example:
+
+```sh
+curl -X POST http://localhost:3000/wholesale-products \
+  -b cookies.txt \
+  -F 'title=پسته فندقی' \
+  -F 'description=درجه یک' \
+  -F 'price=1000000' \
+  -F 'amount=50' \
+  -F 'image=@pistachio.jpg'
+```
+
+### PATCH /wholesale-products/:id
+
+Update a wholesale product. Requires the `admin` role. Content type: `multipart/form-data`.
+
+Form fields (all optional, but at least one field must be present):
+
+- `title`, `description`: non-empty after trimming.
+- `price`, `amount`: nonnegative integer strings.
+- `image`: a new image file, or the literal string `""` or `"null"` to remove the current image. Omit the field to keep the existing image.
+
+Behavior:
+
+- A replaced or removed image file is deleted from storage after the update succeeds.
+- A newly uploaded file is removed if the database update fails.
+
+Responses:
+
+- `200` updated wholesale product object.
+- `400` `{ "error": "Invalid product ID" }` or `{ "error": "Invalid wholesale product input" }`.
+- `404` `{ "error": "Not Found" }`.
+
+### DELETE /wholesale-products/:id
+
+Delete a wholesale product and its image. Requires the `admin` role.
+
+Path parameters:
+
+- `id`: positive integer.
+
+Responses:
+
+- `204` no response body.
+- `400` `{ "error": "Invalid product ID" }`.
+- `404` `{ "error": "Not Found" }`.
+
+## Dashboard
+
+### GET /dashboard/admin/stats
+
+Return admin dashboard counters. Requires the `admin` role.
+
+Response `200`:
+
+```json
+{
+  "adminCount": 1,
+  "customerCount": 12,
+  "orderCount": 34,
+  "pendingOrderCount": 5,
+  "wholesaleCount": 6
+}
+```
+
+- `adminCount`: number of admin users.
+- `customerCount`: number of customer users.
+- `orderCount`: total orders.
+- `pendingOrderCount`: orders with status `pending`.
+- `wholesaleCount`: total wholesale products.
+
+## Orders
+
+Order fields:
+
+- `id`: integer primary key.
+- `customerId`: integer user ID.
+- `note`: string (may be empty).
+- `status`: `pending`, `processing`, `completed`, or `cancelled`.
+- `createdAt`, `updatedAt`: ISO timestamps.
+- `items`: array of order items.
+
+Order item fields:
+
+- `id`: integer primary key.
+- `orderId`: integer order ID.
+- `wholesaleProductId`: integer or `null`; present for wholesale items so stock can be deducted.
+- `title`: product title snapshot at order time.
+- `unitPrice`: integer price snapshot at order time.
+- `quantity`: positive integer.
+
+### POST /orders
+
+Create an order for the current customer. Requires the `customer` role.
+
+Request body:
+
+```json
+{
+  "note": "Deliver in the morning",
+  "products": [{ "id": 1, "amount": 2 }],
+  "wholesaleProducts": [{ "id": 3, "amount": 1 }]
+}
+```
+
+- `note`: optional string, trimmed, defaults to `""`.
+- `products`: optional array of `{ "id": <integer>, "amount": <positive integer> }` for retail products. Defaults to `[]`.
+- `wholesaleProducts`: optional array of `{ "id": <positive integer>, "amount": <positive integer> }` for wholesale products. Defaults to `[]`.
+- At least one retail or wholesale item is required.
+- IDs must be unique within each array.
+- The client does not send titles or prices; the server snapshots them from the database.
+- Retail products must exist and be in stock. Wholesale products must exist and have at least the requested amount in stock.
+- New orders start with status `pending`.
+- After the order commits, a best-effort push notification is sent to subscribed admins.
+
+Responses:
+
+- `201` created order including its `items` array.
+- `400` `{ "error": "Invalid order input" }`.
+- `401` `{ "error": "Unauthorized" }` if the session customer no longer exists.
+- `404` `{ "error": "Product not found" }` or `{ "error": "Wholesale product not found" }`.
+- `409` `{ "error": "Product out of stock" }` or `{ "error": "Insufficient wholesale product stock" }`.
+
+Example:
+
+```sh
+curl -X POST http://localhost:3000/orders \
+  -b cookies.txt \
+  -H 'Content-Type: application/json' \
+  -d '{"note":"Deliver in the morning","products":[{"id":1,"amount":2}],"wholesaleProducts":[{"id":3,"amount":1}]}'
+```
+
+### GET /orders
+
+List the current customer's orders, newest first. Requires the `customer` role.
+
+Query parameters:
+
+- `page`: positive integer, default `1`.
+- `limit`: positive integer, default `20`, maximum `100`.
+
+Response `200`:
+
+```json
+{
+  "items": [
+    {
+      "id": 10,
+      "customerId": 2,
+      "note": "Deliver in the morning",
+      "status": "pending",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "items": [
+        {
+          "id": 20,
+          "orderId": 10,
+          "wholesaleProductId": null,
+          "title": "پسته فندقی",
+          "unitPrice": 1000000,
+          "quantity": 2
+        }
+      ]
+    }
+  ],
+  "total": 1
+}
+```
+
+- `400` `{ "error": "Invalid pagination" }`.
+
+### GET /admin/orders
+
+List all orders for admins, with customer and item details. Requires the `admin` role. Orders with status `pending` are listed first, then by newest creation time.
+
+Query parameters:
+
+- `page`: positive integer, default `1`.
+- `limit`: positive integer, default `20`, maximum `100`.
+- `orderId`: optional positive integer to fetch a single order.
+
+Response `200`:
+
+```json
+{
+  "items": [
+    {
+      "id": 10,
+      "customerId": 2,
+      "note": "Deliver in the morning",
+      "status": "pending",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "customer": { "id": 2, "phoneNumber": "09123456789" },
+      "items": [
+        {
+          "id": 20,
+          "orderId": 10,
+          "wholesaleProductId": null,
+          "title": "پسته فندقی",
+          "unitPrice": 1000000,
+          "quantity": 2
+        }
+      ]
+    }
+  ],
+  "total": 1
+}
+```
+
+- `400` `{ "error": "Invalid order search or pagination" }`.
+
+### PATCH /admin/orders/:id/cancel
+
+Cancel a pending order. Requires the `admin` role.
+
+Path parameters:
+
+- `id`: positive integer order ID.
+
+Behavior:
+
+- Allowed transition: `pending` → `cancelled`.
+- No inventory changes are made.
+
+Responses:
+
+- `200` updated order object.
+- `400` `{ "error": "Invalid order ID" }`.
+- `404` `{ "error": "Not Found" }`.
+- `409` `{ "error": "Invalid order status transition" }` when the order is not pending.
+
+### PATCH /admin/orders/:id/next
+
+Advance an order to the next status. Requires the `admin` role.
+
+Path parameters:
+
+- `id`: positive integer order ID.
+
+Behavior:
+
+- Allowed transitions:
+  - `pending` → `processing`
+  - `processing` → `completed`
+- When moving to `processing`, the quantity of each wholesale item is deducted from that wholesale product's `amount`.
+- The stock deduction and status change run in one transaction.
+- If any wholesale product is missing or has insufficient stock, the whole transition is rolled back.
+
+Responses:
+
+- `200` updated order object.
+- `400` `{ "error": "Invalid order ID" }`.
+- `404` `{ "error": "Not Found" }`.
+- `409` `{ "error": "Invalid order status transition" }` for `completed`/`cancelled` orders.
+- `409` `{ "error": "Insufficient wholesale product stock or product not found" }` when stock deduction fails.
+
+## Push notifications
+
+Admin browsers can subscribe to web push notifications. New orders send a notification payload of `{ "orderId": <number> }` to all admin subscriptions. Delivery is best-effort; expired subscriptions (HTTP 404/410 from the push service) are removed.
+
+### GET /push/public-key
+
+Return the VAPID public key needed to create a browser push subscription. Requires the `admin` role.
+
+Response `200`:
+
+```json
+{ "publicKey": "B..." }
+```
+
+- `503` `{ "error": "Push notifications are not configured" }` when valid VAPID keys are not configured.
+- `401`/`403` for missing or non-admin sessions.
+
+### POST /push/subscriptions
+
+Create or update the current admin's push subscription. Requires the `admin` role.
+
+Request body:
+
+```json
+{
+  "endpoint": "https://fcm.googleapis.com/fcm/send/...",
+  "keys": {
+    "p256dh": "B...",
+    "auth": "..."
+  }
+}
+```
+
+- `endpoint`: required URL, maximum 2048 characters. Must use `https:` with no port, username, or password, and the host must be one of:
+  - `fcm.googleapis.com`
+  - `updates.push.services.mozilla.com`
+  - `web.push.apple.com`
+  - any `*.push.apple.com` host
+  - any `*.notify.windows.com` host
+- `keys.p256dh`: required, exactly 87 base64url characters starting with `B`.
+- `keys.auth`: required, exactly 22 base64url characters.
+- Subscriptions are upserted by `endpoint`, so posting the same endpoint again updates the keys and owner.
+
+Responses:
+
+- `200` `{ "success": true }`.
+- `400` `{ "error": "Invalid push subscription" }`.
+- `401` `{ "error": "Unauthorized" }` if the admin user no longer exists.
+
+## Static files
+
+Files under the server's `storage/` directory are served publicly at the URL root, before route matching:
+
+- `storage/wholesale-products/5695c40b-65ed-43fb-b1ec-a17afa56d0c6.jpg` is available at `/wholesale-products/5695c40b-65ed-43fb-b1ec-a17afa56d0c6.jpg`.
+- Static responses include `X-Content-Type-Options: nosniff`.
+- There is no authentication and no directory listing; do not place private files under `storage/`.
+
+## Misc
+
+### GET /
+
+Public health/greeting endpoint.
+
+Response `200` with plain text:
+
+```text
+Hello Node.js!
+```
+
+### GET /llms.txt
+
+Public. Returns this document as `text/plain; charset=utf-8` with `Cache-Control: public, max-age=300`.
