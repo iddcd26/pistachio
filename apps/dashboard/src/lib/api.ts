@@ -268,6 +268,26 @@ export async function login(phoneNumber: string, password: string) {
   return { ok: true as const, user };
 }
 
+export async function updatePassword(
+  currentPassword: string,
+  newPassword: string,
+) {
+  const response = await fetch(`${apiUrl}/auth/password`, {
+    method: "PATCH",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+
+  const body = response.ok ? null : await response.json().catch(() => null);
+  const error = z.object({ error: z.string() }).safeParse(body);
+  return {
+    ok: response.ok,
+    status: response.status,
+    error: error.success ? error.data.error : undefined,
+  };
+}
+
 export async function logout() {
   const response = await fetch(`${apiUrl}/auth/logout`, {
     method: "POST",

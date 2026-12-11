@@ -1,5 +1,5 @@
 import { zValidator } from "@hono/zod-validator";
-import { verify } from "argon2";
+import { argon2id, hash, verify } from "argon2";
 import { and, eq, gt, lt, lte, ne, sql } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { deleteCookie, setCookie } from "hono/cookie";
@@ -8,12 +8,20 @@ import { createHmac, randomInt } from "node:crypto";
 import * as z from "zod";
 import { db } from "../db/index.js";
 import { otpChallenges, users } from "../db/schema.js";
-import { authenticated, type SessionVariables } from "../middleware/auth.js";
+import {
+  adminOnly,
+  authenticated,
+  type SessionVariables,
+} from "../middleware/auth.js";
 
 const authRouter = new Hono<{ Variables: SessionVariables }>();
 const loginBody = z.object({
   phoneNumber: z.string().min(1),
   password: z.string().min(1),
+});
+const updatePasswordBody = z.object({
+  currentPassword: z.string().min(1),
+  newPassword: z.string().min(8).max(128),
 });
 const phoneNumberSchema = z
   .string()
@@ -88,6 +96,40 @@ authRouter.post("/logout", authenticated, (c) => {
   return c.json({ success: true });
 });
 
+authRouter.patch(
+  "/password",
+  adminOnly,
+  zValidator("json", updatePasswordBody, (result, c) => {
+    if (!result.success) {
+      return c.json({ error: "Invalid password input" }, 400);
+    }
+  }),
+  async (c) => {
+    const { currentPassword, newPassword } = c.req.valid("json");
+    const adminId = Number(c.get("session").sub);
+    const [admin] = await db
+      .select({ passwordHash: users.passwordHash })
+      .from(users)
+      .where(and(eq(users.id, adminId), eq(users.role, "admin")))
+      .limit(1);
+
+    if (
+      !admin?.passwordHash ||
+      !(await verify(admin.passwordHash, currentPassword))
+    ) {
+      return c.json({ error: "Invalid current password" }, 401);
+    }
+
+    const passwordHash = await hash(newPassword, { type: argon2id });
+    await db
+      .update(users)
+      .set({ passwordHash })
+      .where(and(eq(users.id, adminId), eq(users.role, "admin")));
+
+    return c.json({ success: true });
+  },
+);
+
 authRouter.post(
   "/request-otp",
   zValidator("json", requestOtpBody, (result, c) => {
@@ -133,7 +175,10 @@ authRouter.post(
       );
     }
 
-    console.log(`OTP for ${phoneNumber}: ${code}`);
+    if (process.env.NODE_ENV !== "production") {
+      return c.json({ success: true, code });
+    }
+
     return c.json({ success: true });
   },
 );

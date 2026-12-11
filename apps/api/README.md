@@ -6,6 +6,12 @@ Copy `.env.example` to `.env` and configure its values:
 cp .env.example .env
 ```
 
+## Admin password
+
+Authenticated admins can change their own password with `PATCH /auth/password`
+using JSON `{ "currentPassword": "...", "newPassword": "..." }`. The new
+password must be 8–128 characters. Existing sessions remain valid.
+
 ## Scripts
 
 Run from `apps/api`:
