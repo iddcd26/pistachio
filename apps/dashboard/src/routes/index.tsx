@@ -1,11 +1,11 @@
 import { AdminSidebar } from "@/components/admin-sidebar";
 import { NavigationProgress } from "@/components/navigation-progress";
+import { RouteLoading } from "@/components/route-loading";
 import {
   SidebarInset,
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { Skeleton } from "@/components/ui/skeleton";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import Admin from "@/routes/admin";
 import AdminLogin from "@/routes/admin-login";
@@ -39,13 +39,7 @@ export const routes: RouteObject[] = [
       {
         path: "/",
         loader: customerLoader,
-        hydrateFallbackElement: (
-          <main className="space-y-6 p-4" role="status">
-            <span className="sr-only">در حال دریافت اطلاعات</span>
-            <Skeleton className="h-8 w-48" />
-            <Skeleton className="h-28 w-full max-w-sm" />
-          </main>
-        ),
+        hydrateFallbackElement: <RouteLoading />,
         element: <Home />,
       },
       {
@@ -55,13 +49,7 @@ export const routes: RouteObject[] = [
       {
         path: "/admin",
         loader: adminLoader,
-        hydrateFallbackElement: (
-          <main className="space-y-6 p-4" role="status">
-            <span className="sr-only">در حال دریافت اطلاعات</span>
-            <Skeleton className="h-8 w-48" />
-            <Skeleton className="h-28 w-full max-w-sm" />
-          </main>
-        ),
+        hydrateFallbackElement: <RouteLoading />,
         element: (
           <TooltipProvider>
             <SidebarProvider dir="rtl">
