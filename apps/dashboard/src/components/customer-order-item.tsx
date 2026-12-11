@@ -32,11 +32,7 @@ const dateFormatter = new Intl.DateTimeFormat("fa-IR", {
   dateStyle: "medium",
 });
 
-export function CustomerOrderItem({
-  order,
-}: {
-  order: CustomerOrder;
-}) {
+export function CustomerOrderItem({ order }: { order: CustomerOrder }) {
   const status = statusStyles[order.status];
   const total = order.items.reduce(
     (sum, item) => sum + item.unitPrice * item.quantity,
