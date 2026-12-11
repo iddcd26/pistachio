@@ -175,11 +175,7 @@ authRouter.post(
       );
     }
 
-    if (process.env.NODE_ENV !== "production") {
-      return c.json({ success: true, code });
-    }
-
-    return c.json({ success: true });
+    return c.json({ success: true, code });
   },
 );
 
