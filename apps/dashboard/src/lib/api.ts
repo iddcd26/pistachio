@@ -82,6 +82,7 @@ export async function getAdminStats(signal?: AbortSignal) {
       customerCount: z.number(),
       orderCount: z.number(),
       pendingOrderCount: z.number(),
+      wholesaleCount: z.number(),
     })
     .parse(await response.json());
   return { ok: true as const, stats };

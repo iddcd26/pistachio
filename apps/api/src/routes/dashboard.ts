@@ -1,13 +1,13 @@
 import { count, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { db } from "../db/index.js";
-import { orders, users } from "../db/schema.js";
+import { orders, users, wholesaleProducts } from "../db/schema.js";
 import { adminOnly } from "../middleware/auth.js";
 
 const dashboardRouter = new Hono();
 
 dashboardRouter.get("/admin/stats", adminOnly, async (c) => {
-  const [[userStats], [orderStats]] = await Promise.all([
+  const [[userStats], [orderStats], [wholesaleStats]] = await Promise.all([
     db
       .select({
         adminCount: count(sql`case when ${users.role} = 'admin' then 1 end`),
@@ -24,9 +24,10 @@ dashboardRouter.get("/admin/stats", adminOnly, async (c) => {
         ),
       })
       .from(orders),
+    db.select({ wholesaleCount: count() }).from(wholesaleProducts),
   ]);
 
-  return c.json({ ...userStats, ...orderStats });
+  return c.json({ ...userStats, ...orderStats, ...wholesaleStats });
 });
 
 export default dashboardRouter;

@@ -14,6 +14,7 @@ function Admin() {
     { label: "تعداد مشتریان", value: stats.customerCount },
     { label: "تعداد سفارش‌ها", value: stats.orderCount },
     { label: "سفارش‌های در انتظار بررسی", value: stats.pendingOrderCount },
+    { label: "تعداد محصولات عمده", value: stats.wholesaleCount },
   ];
 
   return (
